@@ -1,0 +1,1256 @@
+<?php
+
+declare(strict_types=1);
+
+function page_heading(string $heading, string $description, string $action = ''): void
+{
+    echo '<div class="page-heading"><div><h1>' . e($heading) . '</h1><p>' . e($description) . '</p></div>' . $action . '</div>';
+}
+
+function branch_filter(PDO $pdo): void
+{
+    if (!is_owner()) return;
+    $branches = $pdo->query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY name')->fetchAll();
+    $selected = (int)($_GET['branch_id'] ?? 0);
+    echo '<form method="get" class="toolbar mb-3"><input type="hidden" name="page" value="' . e($_GET['page'] ?? 'dashboard') . '"><select class="form-select" name="branch_id" onchange="this.form.submit()"><option value="0">All branches</option>';
+    foreach ($branches as $branch) {
+        echo '<option value="' . (int)$branch['id'] . '"' . ($selected === (int)$branch['id'] ? ' selected' : '') . '>' . e($branch['name']) . '</option>';
+    }
+    echo '</select></form>';
+}
+
+function status_badge(string $status): string
+{
+    $class = match (strtolower($status)) {
+        'pending', 'scheduled', 'open', 'partially paid', 'in progress' => 'badge-soft-amber',
+        'rejected', 'overdue', 'cancelled', 'voided', 'no show' => 'badge-soft-red',
+        'approved', 'completed', 'released', 'paid', 'confirmed' => 'badge-soft-green',
+        default => 'badge-soft-blue',
+    };
+    return '<span class="badge ' . $class . '">' . e($status) . '</span>';
+}
+
+switch ($page) {
+    case 'dashboard':
+        [$scope, $params] = branch_scope('branch_id');
+        $salesStmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) FROM transactions WHERE status = 'Completed' AND DATE(created_at)=CURDATE(){$scope}");
+        $salesStmt->execute($params);
+        $todaySales = (float)$salesStmt->fetchColumn();
+        $lowStmt = $pdo->prepare("SELECT COUNT(*) FROM branch_inventory bi JOIN parts p ON p.id=bi.part_id WHERE bi.quantity<=p.reorder_level{$scope}");
+        $lowStmt->execute($params);
+        $lowStock = (int)$lowStmt->fetchColumn();
+        $transferStmt = is_owner()
+            ? $pdo->query("SELECT COUNT(*) FROM stock_transfers WHERE status='Pending'")
+            : $pdo->prepare("SELECT COUNT(*) FROM stock_transfers WHERE status='Pending' AND (from_branch_id=? OR to_branch_id=?)");
+        if (!is_owner()) $transferStmt->execute([(int)$user['branch_id'], (int)$user['branch_id']]);
+        $pendingTransfers = (int)$transferStmt->fetchColumn();
+        $jobStmt = $pdo->prepare("SELECT COUNT(*) FROM job_orders WHERE status IN ('Pending','In Progress'){$scope}");
+        $jobStmt->execute($params);
+        $activeJobs = (int)$jobStmt->fetchColumn();
+        $creditScope = is_owner() ? '' : ' AND c.customer_id IN (SELECT customer_id FROM transactions WHERE branch_id = ?)';
+        $creditStmt = $pdo->prepare("SELECT COUNT(*) FROM credits c WHERE c.balance > 0 AND c.due_date < CURDATE(){$creditScope}");
+        $creditStmt->execute(is_owner() ? [] : [(int)$user['branch_id']]);
+        $overdue = (int)$creditStmt->fetchColumn();
+        $salesChartStmt = $pdo->prepare("SELECT DATE(created_at) day, SUM(total) total FROM transactions WHERE status='Completed' AND created_at>=DATE_SUB(CURDATE(), INTERVAL 6 DAY){$scope} GROUP BY DATE(created_at) ORDER BY day");
+        $salesChartStmt->execute($params);
+        $salesRows = $salesChartStmt->fetchAll();
+        $salesMap = [];
+        foreach ($salesRows as $row) $salesMap[$row['day']] = (float)$row['total'];
+        $chartLabels = [];
+        $chartValues = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = date('Y-m-d', strtotime("-{$i} days"));
+            $chartLabels[] = date('D', strtotime($day));
+            $chartValues[] = $salesMap[$day] ?? 0;
+        }
+        $topsStmt = $pdo->prepare("SELECT p.name, SUM(td.quantity) qty FROM transaction_details td JOIN transactions t ON t.id=td.transaction_id JOIN parts p ON p.id=td.part_id WHERE t.status='Completed' AND t.created_at>=DATE_SUB(CURDATE(), INTERVAL 30 DAY)" . (is_owner() && !empty($_GET['branch_id']) ? ' AND t.branch_id=?' : (!is_owner() ? ' AND t.branch_id=?' : '')) . ' GROUP BY p.id ORDER BY qty DESC LIMIT 5');
+        $topsParams = (is_owner() && !empty($_GET['branch_id'])) ? [(int)$_GET['branch_id']] : (!is_owner() ? [(int)$user['branch_id']] : []);
+        $topsStmt->execute($topsParams);
+        $tops = $topsStmt->fetchAll();
+        page_heading('Good ' . (date('G') < 12 ? 'morning' : (date('G') < 18 ? 'afternoon' : 'evening')) . ', ' . $user['name'], 'Here is what is happening across your shop today.');
+        branch_filter($pdo);
+?>
+        <div class="row g-3 mb-4">
+            <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', '₱'], ['Low-stock items', $lowStock, 'At or below reorder level', '▦'], ['Pending transfers', $pendingTransfers, 'Awaiting review', '⇄'], ['Active job orders', $activeJobs, 'Pending or in progress', '⚙'], ['Overdue credits', $overdue, 'Past their due date', '!']] as [$label, $value, $note, $icon]): ?>
+                <div class="col-6 col-xl">
+                    <div class="card metric-card"><span class="metric-icon"><?= e($icon) ?></span>
+                        <div class="metric-label"><?= e($label) ?></div>
+                        <div class="metric-value"><?= e($value) ?></div>
+                        <div class="metric-note"><?= e($note) ?></div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-xl-7">
+                <section class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">Sales overview <span class="mini-muted">Last 7 days</span></div>
+                    <div class="card-body">
+                        <div class="chart-wrap"><canvas id="sales-chart"></canvas></div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xl-5">
+                <section class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">Top-selling parts <span class="mini-muted">Last 30 days</span></div>
+                    <div class="card-body">
+                        <div class="chart-wrap"><canvas id="parts-chart"></canvas></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const green = '#16A34A';
+                new Chart(document.getElementById('sales-chart'), {
+                    type: 'line',
+                    data: {
+                        labels: <?= json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                        datasets: [{
+                            label: 'Sales (₱)',
+                            data: <?= json_encode($chartValues, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                            borderColor: green,
+                            backgroundColor: '#DCFCE7',
+                            fill: true,
+                            tension: .35,
+                            pointRadius: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: '#eef1ef'
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        }
+                    }
+                });
+                new Chart(document.getElementById('parts-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: <?= json_encode(array_column($tops, 'name'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                        datasets: [{
+                            data: <?= json_encode(array_map('intval', array_column($tops, 'qty')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                            backgroundColor: ['#14532D', '#16A34A', '#22C55E', '#4ADE80', '#86EFAC'],
+                            borderRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y',
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: '#eef1ef'
+                                }
+                            },
+                            y: {
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        </script>
+    <?php
+        break;
+
+    case 'inventory':
+        [$scope, $params] = branch_scope('bi.branch_id');
+        $stmt = $pdo->prepare("SELECT bi.branch_id, b.name branch_name, p.*, s.name supplier_name, bi.quantity FROM branch_inventory bi JOIN parts p ON p.id=bi.part_id JOIN branches b ON b.id=bi.branch_id LEFT JOIN suppliers s ON s.id=p.supplier_id WHERE p.is_active=1{$scope} ORDER BY p.name");
+        $stmt->execute($params);
+        $parts = $stmt->fetchAll();
+        [$movementScope, $movementParams] = branch_scope('sm.branch_id');
+        $movementStmt = $pdo->prepare("SELECT sm.*,p.name part_name,p.sku,b.name branch_name,u.name user_name FROM stock_movements sm JOIN parts p ON p.id=sm.part_id JOIN branches b ON b.id=sm.branch_id JOIN users u ON u.id=sm.user_id WHERE 1=1{$movementScope} ORDER BY sm.created_at DESC LIMIT 100");
+        $movementStmt->execute($movementParams);
+        $movements = $movementStmt->fetchAll();
+        $suppliers = $pdo->query('SELECT id,name FROM suppliers WHERE is_active=1 ORDER BY name')->fetchAll();
+        page_heading(
+            'Inventory',
+            'Monitor branch stock, record stock movement, and track reorder levels.',
+            can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#partModal">＋ Add part</button>' : ''
+        );
+        branch_filter($pdo);
+    ?>
+        <?php if (can_manage()): ?>
+            <div class="row g-3 mb-3">
+                <div class="col-xl-6">
+                    <section class="card">
+                        <div class="card-header">Record stock movement</div>
+                        <div class="card-body">
+                            <form method="post" action="actions.php" class="row g-2">
+                                <?= csrf_field() ?><input type="hidden" name="action" value="stock_move"><input type="hidden" name="return_page" value="inventory">
+                                <?php if (is_owner()): ?><div class="col-md-4"><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
+                                <div class="col-md"><select class="form-select" name="part_id" required>
+                                        <option value="">Select part</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name']) ?> · <?= e($part['branch_name']) ?> (<?= (int)$part['quantity'] ?>)</option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-md-3"><select class="form-select" name="movement_type" id="movement-type">
+                                        <option value="IN">Stock in</option>
+                                        <option value="OUT">Stock out</option>
+                                    </select></div>
+                                <div class="col-md-2"><input class="form-control" name="quantity" type="number" min="1" placeholder="Qty" required></div>
+                                <div class="col-md-3"><input class="form-control" name="unit_cost" id="movement-unit-cost" type="number" step=".01" min="0" placeholder="Unit cost" required></div>
+                                <div class="col-md"><input class="form-control" name="notes" maxlength="255" placeholder="Note / reference"></div>
+                                <div class="col-md-auto"><button class="btn btn-primary">Save movement</button></div>
+                            </form>
+                        </div>
+                    </section>
+                </div>
+                <div class="col-xl-6">
+                    <section class="card">
+                        <div class="card-header">Add or update part details</div>
+                        <div class="card-body">
+                            <p class="mini-muted mb-0">Use “Add part” to create a catalog item. Stock levels are managed separately per branch.</p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        <?php endif; ?>
+        <section class="card">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>Branch stock</span><input class="form-control" style="max-width:250px" placeholder="Search inventory…" data-table-search></div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Part / SKU</th>
+                            <th>Category</th>
+                            <th>Brand</th>
+                            <th>Supplier</th>
+                            <th>Branch</th>
+                            <th>Cost</th>
+                            <th>Price</th>
+                            <th>Stock</th>
+                            <th>Status / actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($parts as $part): ?><tr data-search-row>
+                                <td><strong><?= e($part['name']) ?></strong><small class="d-block text-muted"><?= e($part['sku']) ?><?= $part['barcode'] ? ' · ' . e($part['barcode']) : '' ?></small></td>
+                                <td><?= e($part['category']) ?></td>
+                                <td><?= e($part['brand'] ?? '—') ?></td>
+                                <td><?= e($part['supplier_name'] ?? '—') ?></td>
+                                <td><?= e($part['branch_name']) ?></td>
+                                <td><?= money($part['unit_cost']) ?></td>
+                                <td><?= money($part['selling_price']) ?></td>
+                                <td><?= (int)$part['quantity'] ?> <small class="text-muted">/ reorder <?= (int)$part['reorder_level'] ?></small></td>
+                                <td><?= (int)$part['quantity'] === 0 ? '<span class="badge badge-soft-red">Out of stock</span>' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? '<span class="badge badge-soft-amber">Low stock</span>' : '<span class="badge badge-soft-green">In stock</span>') ?></td>
+                            </tr><?php endforeach; ?>
+                        <?php if (!$parts): ?><tr>
+                                <td colspan="8">
+                                    <div class="empty-state"><b>No inventory records</b>Import the sample database or add parts to get started.</div>
+                                </td>
+                            </tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer d-flex justify-content-between align-items-center"><small class="text-muted" data-page-info></small>
+                <div class="d-flex gap-1"><button class="btn btn-sm btn-outline-secondary" type="button" data-page-prev>Previous</button><button class="btn btn-sm btn-outline-secondary" type="button" data-page-next>Next</button></div>
+            </div>
+        </section>
+        <section class="card mt-3">
+            <div class="card-header">Recent stock movement log <span class="mini-muted">(latest 100)</span></div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Branch</th>
+                            <th>Part</th>
+                            <th>Type</th>
+                            <th>Quantity</th>
+                            <th>Reference / note</th>
+                            <th>Recorded by</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($movements as $movement): ?><tr>
+                                <td><?= e(date('M j, Y g:i A', strtotime($movement['created_at']))) ?></td>
+                                <td><?= e($movement['branch_name']) ?></td>
+                                <td><?= e($movement['part_name'] . ' · ' . $movement['sku']) ?></td>
+                                <td><?= e(str_replace('_', ' ', $movement['movement_type'])) ?></td>
+                                <td><?= (int)$movement['quantity'] ?></td>
+                                <td><?= e(trim(($movement['reference'] ?? '') . ' ' . ($movement['notes'] ?? '')) ?: '—') ?></td>
+                                <td><?= e($movement['user_name']) ?></td>
+                            </tr><?php endforeach;
+                                if (!$movements): ?><tr>
+                                <td colspan="7" class="text-center text-muted py-4">No stock movements yet.</td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (can_manage()): ?>
+            <div class="modal fade" id="partModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="actions.php">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Add inventory part</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2">
+                                <?= csrf_field() ?><input type="hidden" name="action" value="part_create"><input type="hidden" name="return_page" value="inventory">
+                                <div class="col-6"><label class="form-label">SKU</label><input class="form-control" name="sku" required maxlength="60"></div>
+                                <div class="col-6"><label class="form-label">Barcode</label><input class="form-control" name="barcode" maxlength="80"></div>
+                                <div class="col-12"><label class="form-label">Part name</label><input class="form-control" name="name" required maxlength="160"></div>
+                                <div class="col-6"><label class="form-label">Category</label><input class="form-control" name="category" required maxlength="80"></div>
+                                <div class="col-6"><label class="form-label">Brand</label><input class="form-control" name="brand" maxlength="80"></div>
+                                <div class="col-12"><label class="form-label">Supplier</label><select class="form-select" name="supplier_id">
+                                        <option value="">No supplier assigned</option><?php foreach ($suppliers as $supplier): ?><option value="<?= (int)$supplier['id'] ?>"><?= e($supplier['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-4"><label class="form-label">Unit cost</label><input class="form-control" type="number" step=".01" min="0" name="unit_cost" required></div>
+                                <div class="col-4"><label class="form-label">Selling price</label><input class="form-control" type="number" step=".01" min="0" name="selling_price" required></div>
+                                <div class="col-4"><label class="form-label">Reorder level</label><input class="form-control" type="number" min="0" name="reorder_level" value="5"></div>
+                                <?php if (is_owner()): ?><div class="col-12"><label class="form-label">Initial branch</label><select class="form-select" name="branch_id"><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?></select></div><?php endif; ?>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save part</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+    <?php
+        break;
+
+    case 'transfers':
+        if (is_owner()) {
+            $transfers = $pdo->query("SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by ORDER BY t.created_at DESC LIMIT 100")->fetchAll();
+        } else {
+            $stmt = $pdo->prepare("SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by WHERE t.from_branch_id=? OR t.to_branch_id=? ORDER BY t.created_at DESC LIMIT 100");
+            $stmt->execute([(int)$user['branch_id'], (int)$user['branch_id']]);
+            $transfers = $stmt->fetchAll();
+        }
+        $parts = $pdo->query('SELECT id,name,sku FROM parts WHERE is_active=1 ORDER BY name')->fetchAll();
+        page_heading(
+            'Stock transfers',
+            'Request inter-branch stock movements and follow every approval stage.',
+            !is_owner() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#transferModal">＋ New transfer request</button>' : ''
+        );
+    ?>
+        <section class="card">
+            <div class="card-header">Transfer history</div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Request</th>
+                            <th>From branch</th>
+                            <th>To branch</th>
+                            <th>Requested by</th>
+                            <th>Items</th>
+                            <th>Status</th>
+                            <th>Date / action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($transfers as $transfer):
+                            $itemStmt = $pdo->prepare('SELECT sti.quantity,p.name FROM stock_transfer_items sti JOIN parts p ON p.id=sti.part_id WHERE sti.transfer_id=?');
+                            $itemStmt->execute([$transfer['id']]);
+                            $items = $itemStmt->fetchAll(); ?>
+                            <?php $historyStmt = $pdo->prepare('SELECT h.status,h.notes,h.created_at,u.name user_name FROM stock_transfer_history h JOIN users u ON u.id=h.user_id WHERE h.transfer_id=? ORDER BY h.created_at,h.id');
+                            $historyStmt->execute([$transfer['id']]);
+                            $history = $historyStmt->fetchAll(); ?>
+                            <tr>
+                                <td>#<?= (int)$transfer['id'] ?></td>
+                                <td><?= e($transfer['from_name']) ?></td>
+                                <td><?= e($transfer['to_name']) ?></td>
+                                <td><?= e($transfer['requester']) ?></td>
+                                <td><?php foreach ($items as $item): ?><span class="d-block"><?= e($item['name']) ?> × <?= (int)$item['quantity'] ?></span><?php endforeach; ?></td>
+                                <td><?= status_badge($transfer['status']) ?><?php if ($transfer['review_notes']): ?><small class="d-block text-muted"><?= e($transfer['review_notes']) ?></small><?php endif; ?><?php foreach ($history as $event): ?><small class="d-block text-muted"><?= e($event['status']) ?> · <?= e($event['user_name']) ?> · <?= e(date('M j g:i A', strtotime($event['created_at']))) ?><?= $event['notes'] ? ' · ' . e($event['notes']) : '' ?></small><?php endforeach; ?></td>
+                                <td><?= e(date('M j, Y', strtotime($transfer['created_at']))) ?><?php if (is_owner() && $transfer['status'] === 'Pending'): ?><form method="post" action="actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="transfer_id" value="<?= (int)$transfer['id'] ?>"><input type="hidden" name="return_page" value="transfers"><input class="form-control form-control-sm" name="review_notes" placeholder="Note" maxlength="255"><button class="btn btn-sm btn-success" name="action" value="transfer_approve">Approve</button><button class="btn btn-sm btn-outline-danger" name="action" value="transfer_reject">Reject</button></form><?php endif; ?></td>
+                            </tr>
+                        <?php endforeach;
+                        if (!$transfers): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state"><b>No stock transfers yet</b>Requests and their status history appear here.</div>
+                                </td>
+                            </tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (!is_owner()): $branches = $pdo->prepare('SELECT id,name FROM branches WHERE is_active=1 AND id<>?');
+            $branches->execute([(int)$user['branch_id']]); ?>
+            <div class="modal fade" id="transferModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <form method="post" action="actions.php">
+                            <div class="modal-header">
+                                <h5 class="modal-title">New transfer request</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <?= csrf_field() ?><input type="hidden" name="action" value="transfer_request"><input type="hidden" name="from_branch_id" value="<?= (int)$user['branch_id'] ?>"><input type="hidden" name="return_page" value="transfers">
+                                <label class="form-label">Destination branch</label><select class="form-select mb-3" name="to_branch_id" required><?php foreach ($branches->fetchAll() as $branch): ?><option value="<?= (int)$branch['id'] ?>"><?= e($branch['name']) ?></option><?php endforeach; ?></select>
+                                <div data-transfer-items>
+                                    <div class="transfer-item-row"><select class="form-select" name="part_id[]" required>
+                                            <option value="">Select a part</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name']) ?> · <?= e($part['sku']) ?></option><?php endforeach; ?>
+                                        </select><input class="form-control" type="number" name="item_quantity[]" min="1" placeholder="Quantity" required><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                </div>
+                                <template data-transfer-template>
+                                    <div class="transfer-item-row"><select class="form-select" name="part_id[]" required>
+                                            <option value="">Select a part</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name']) ?> · <?= e($part['sku']) ?></option><?php endforeach; ?>
+                                        </select><input class="form-control" type="number" name="item_quantity[]" min="1" placeholder="Quantity" required><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                </template>
+                                <button class="btn btn-sm btn-outline-primary" type="button" data-add-transfer-row>＋ Add item</button><label class="form-label d-block mt-3">Request note</label><input class="form-control" name="request_notes" maxlength="255">
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Send request</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+        <?php
+        break;
+
+    case 'pos':
+        $branch = (int)($user['branch_id'] ?? ($_GET['branch_id'] ?? 0));
+        if (is_owner() && !$branch) $branch = (int)$pdo->query('SELECT id FROM branches WHERE is_active=1 ORDER BY id LIMIT 1')->fetchColumn();
+        $stmt = $pdo->prepare('SELECT p.id,p.name,p.sku,p.barcode,p.selling_price,bi.quantity FROM parts p JOIN branch_inventory bi ON bi.part_id=p.id WHERE p.is_active=1 AND bi.branch_id=? ORDER BY p.name');
+        $stmt->execute([$branch]);
+        $products = $stmt->fetchAll();
+        $customers = $pdo->query('SELECT id,name,phone FROM customers ORDER BY name')->fetchAll();
+        page_heading('Point of sale', 'Scan a barcode or search a part, build the cart, and complete payment.');
+        if (is_owner()):
+            $posBranches = $pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll();
+        ?><form method="get" class="toolbar mb-3"><input type="hidden" name="page" value="pos"><label class="form-label mb-0">Selling branch</label><select class="form-select" name="branch_id" onchange="this.form.submit()"><?php foreach ($posBranches as $posBranch): ?><option value="<?= (int)$posBranch['id'] ?>" <?= $branch === (int)$posBranch['id'] ? 'selected' : '' ?>><?= e($posBranch['name']) ?></option><?php endforeach; ?></select></form><?php
+                                                                                                                                                                                                                                                                                                                                                                                                                                                    endif;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                        ?>
+        <div class="row g-3">
+            <div class="col-lg-7">
+                <section class="card h-100">
+                    <div class="card-header d-flex justify-content-between"><span>Available parts</span><span class="mini-muted"><?= e($user['branch_name'] ?? 'Selected branch') ?></span></div>
+                    <div class="card-body">
+                        <input id="product-search" class="form-control mb-2" placeholder="Search by name, SKU, or scan barcode…" autofocus>
+                        <div class="pos-product-list"><?php foreach ($products as $product): ?><div class="pos-product" data-product-row data-search="<?= e(strtolower($product['name'] . ' ' . $product['sku'] . ' ' . $product['barcode'])) ?>">
+                                    <div>
+                                        <div class="pos-product-name"><?= e($product['name']) ?></div>
+                                        <div class="pos-product-meta"><?= e($product['sku']) ?> · <?= (int)$product['quantity'] ?> in stock</div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold"><?= money($product['selling_price']) ?></div><button type="button" class="btn btn-sm btn-outline-primary mt-1" data-add-cart data-id="<?= (int)$product['id'] ?>" data-name="<?= e($product['name']) ?>" data-price="<?= e($product['selling_price']) ?>" data-stock="<?= (int)$product['quantity'] ?>" <?= (int)$product['quantity'] < 1 ? 'disabled' : '' ?>>Add</button>
+                                    </div>
+                                </div><?php endforeach; ?></div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-lg-5">
+                <section class="card">
+                    <div class="card-header">Current sale</div>
+                    <div class="card-body">
+                        <form method="post" action="actions.php" id="pos-form"><?= csrf_field() ?><input type="hidden" name="action" value="sale_create"><input type="hidden" name="return_page" value="pos"><input type="hidden" name="branch_id" value="<?= $branch ?>"><input type="hidden" id="cart-json" name="cart_json">
+                            <label class="form-label">Customer (optional)</label><select class="form-select mb-3" name="customer_id">
+                                <option value="">Walk-in customer</option><?php foreach ($customers as $customer): ?><option value="<?= (int)$customer['id'] ?>"><?= e($customer['name']) ?> · <?= e($customer['phone']) ?></option><?php endforeach; ?>
+                            </select>
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>Part</th>
+                                            <th>Qty</th>
+                                            <th class="text-end">Total</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cart-lines"></tbody>
+                                </table>
+                            </div>
+                            <div class="d-flex justify-content-between border-top pt-3"><span>Subtotal</span><strong id="cart-subtotal">₱0.00</strong></div>
+                            <div class="row g-2 mt-1">
+                                <div class="col-6"><label class="form-label">Discount (₱)</label><input id="discount" class="form-control" type="number" name="discount" value="0" min="0" step=".01"></div>
+                                <div class="col-6"><label class="form-label">Payment type</label><select class="form-select" name="payment_method" id="payment-method">
+                                        <option value="Cash">Cash</option>
+                                        <option value="Credit">Customer credit</option>
+                                    </select></div>
+                            </div>
+                            <div class="row g-2 mt-1">
+                                <div class="col-6"><label class="form-label">Amount paid</label><input id="amount-paid" class="form-control" type="number" name="amount_paid" min="0" step=".01" value="0" required></div>
+                                <div class="col-6"><label class="form-label">Credit due date</label><input class="form-control" type="date" name="due_date" min="<?= date('Y-m-d') ?>"></div>
+                            </div>
+                            <div class="d-flex justify-content-between mt-3"><span class="fw-semibold">Amount due</span><span class="pos-total" id="cart-total">₱0.00</span></div>
+                            <div class="d-flex justify-content-between mini-muted mt-1 mb-3"><span>Change</span><span id="cart-change">₱0.00</span></div>
+                            <button class="btn btn-primary w-100 py-2" type="submit">Complete sale</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </div>
+    <?php break;
+
+    case 'sales':
+        [$scope, $params] = branch_scope('t.branch_id');
+        $customerFilter = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
+        if ($customerFilter) {
+            $scope .= ' AND t.customer_id=?';
+            $params[] = $customerFilter;
+        }
+        $stmt = $pdo->prepare("SELECT t.*,b.name branch_name,u.name cashier,c.name customer FROM transactions t JOIN branches b ON b.id=t.branch_id JOIN users u ON u.id=t.cashier_id LEFT JOIN customers c ON c.id=t.customer_id WHERE 1=1{$scope} ORDER BY t.created_at DESC LIMIT 150");
+        $stmt->execute($params);
+        $sales = $stmt->fetchAll();
+        page_heading('Sales history', 'Review receipts, customer balances, and void completed sales with a recorded reason.');
+        branch_filter($pdo);
+    ?>
+        <section class="card">
+            <div class="card-header"><input class="form-control" style="max-width:280px" placeholder="Search receipts or customers…" data-table-search></div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Receipt</th>
+                            <th>Date</th>
+                            <th>Branch</th>
+                            <th>Customer</th>
+                            <th>Cashier</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Status / action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($sales as $sale): ?><tr data-search-row>
+                                <td><a href="receipt.php?id=<?= (int)$sale['id'] ?>" target="_blank"><?= e($sale['receipt_no']) ?></a></td>
+                                <td><?= e(date('M j, Y g:i A', strtotime($sale['created_at']))) ?></td>
+                                <td><?= e($sale['branch_name']) ?></td>
+                                <td><?= e($sale['customer'] ?? 'Walk-in') ?></td>
+                                <td><?= e($sale['cashier']) ?></td>
+                                <td><?= money($sale['total']) ?></td>
+                                <td><?= e($sale['payment_method']) ?></td>
+                                <td><?= status_badge($sale['status']) ?><?php if ($sale['status'] === 'Completed' && can_manage()): ?><button class="btn btn-sm btn-outline-danger ms-1" data-bs-toggle="modal" data-bs-target="#void<?= (int)$sale['id'] ?>">Void</button>
+                                    <div class="modal fade" id="void<?= (int)$sale['id'] ?>">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <form method="post" action="actions.php">
+                                                    <div class="modal-header">
+                                                        <h5>Void <?= e($sale['receipt_no']) ?></h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="action" value="sale_void"><input type="hidden" name="sale_id" value="<?= (int)$sale['id'] ?>"><input type="hidden" name="return_page" value="sales"><label class="form-label">Reason for void</label><input class="form-control" name="void_reason" required maxlength="255"></div>
+                                                    <div class="modal-footer"><button class="btn btn-danger">Void sale</button></div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div><?php endif; ?>
+                                </td>
+                            </tr><?php endforeach; ?>
+                        <?php if (!$sales): ?><tr>
+                                <td colspan="8">
+                                    <div class="empty-state"><b>No sales recorded</b>Completed POS transactions will appear here.</div>
+                                </td>
+                            </tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    <?php break;
+
+    case 'customers':
+        $customers = $pdo->query('SELECT c.*,COUNT(DISTINCT m.id) motorcycle_count FROM customers c LEFT JOIN motorcycles m ON m.customer_id=c.id GROUP BY c.id ORDER BY c.name')->fetchAll();
+        [$creditScope, $creditParams] = is_owner() ? ['', []] : [' AND t.branch_id=?', [(int)$user['branch_id']]];
+        $creditsStmt = $pdo->prepare("SELECT cr.*,c.name customer,c.phone,t.receipt_no FROM credits cr JOIN customers c ON c.id=cr.customer_id JOIN transactions t ON t.id=cr.transaction_id WHERE cr.balance>0{$creditScope} ORDER BY cr.due_date");
+        $creditsStmt->execute($creditParams);
+        $credits = $creditsStmt->fetchAll();
+        $motorcycles = $pdo->query('SELECT m.*,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY m.id DESC LIMIT 100')->fetchAll();
+        page_heading(
+            'Customers & credit',
+            'Maintain customer profiles and motorcycles, review history, and receive partial credit payments.',
+            '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customerModal">＋ Add customer</button>'
+        );
+    ?>
+        <div class="row g-3 mb-3">
+            <div class="col-xl-7">
+                <section class="card h-100">
+                    <div class="card-header">Customer directory</div>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Phone</th>
+                                    <th>Email</th>
+                                    <th>Motorcycles</th>
+                                    <th>Added</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($customers as $customer): ?><tr>
+                                        <td><strong><?= e($customer['name']) ?></strong><small class="d-block"><a href="index.php?page=sales&amp;customer_id=<?= (int)$customer['id'] ?>">Purchase history</a> · <a href="index.php?page=jobs&amp;customer_id=<?= (int)$customer['id'] ?>">Service history</a></small></td>
+                                        <td><?= e($customer['phone']) ?></td>
+                                        <td><?= e($customer['email'] ?? '—') ?></td>
+                                        <td><?= (int)$customer['motorcycle_count'] ?></td>
+                                        <td><?= e(date('M j, Y', strtotime($customer['created_at']))) ?></td>
+                                    </tr><?php endforeach;
+                                        if (!$customers): ?><tr>
+                                        <td colspan="5">
+                                            <div class="empty-state">No customers yet.</div>
+                                        </td>
+                                    </tr><?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xl-5">
+                <section class="card h-100">
+                    <div class="card-header">Outstanding customer credit</div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Customer / receipt</th>
+                                    <th>Balance</th>
+                                    <th>Due</th>
+                                    <th>Payment</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($credits as $credit): ?><tr>
+                                        <td><?= e($credit['customer']) ?><small class="d-block text-muted"><?= e($credit['receipt_no']) ?></small></td>
+                                        <td class="fw-semibold"><?= money($credit['balance']) ?></td>
+                                        <td class="<?= $credit['due_date'] < date('Y-m-d') ? 'text-danger fw-semibold' : '' ?>"><?= e($credit['due_date']) ?></td>
+                                        <td><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#pay<?= (int)$credit['id'] ?>">Receive</button>
+                                            <div class="modal fade" id="pay<?= (int)$credit['id'] ?>">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <form method="post" action="actions.php">
+                                                            <div class="modal-header">
+                                                                <h5>Receive credit payment</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                                                            </div>
+                                                            <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="action" value="credit_payment"><input type="hidden" name="credit_id" value="<?= (int)$credit['id'] ?>"><input type="hidden" name="return_page" value="customers">
+                                                                <p>Outstanding: <strong><?= money($credit['balance']) ?></strong></p><label class="form-label">Amount received</label><input class="form-control" type="number" name="amount" min=".01" max="<?= e($credit['balance']) ?>" step=".01" required>
+                                                            </div>
+                                                            <div class="modal-footer"><button class="btn btn-primary">Record payment</button></div>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr><?php endforeach;
+                                        if (!$credits): ?><tr>
+                                        <td colspan="4" class="text-center text-muted py-4">No open credit balances.</td>
+                                    </tr><?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <section class="card mb-3">
+            <div class="card-header">Linked motorcycles</div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Plate</th>
+                            <th>Make / model</th>
+                            <th>Year</th>
+                            <th>Customer</th>
+                            <th>Service history</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($motorcycles as $m): ?><tr>
+                                <td><?= e($m['plate_no'] ?: 'Not provided') ?></td>
+                                <td><?= e($m['make'] . ' ' . $m['model']) ?></td>
+                                <td><?= e($m['year'] ?: '—') ?></td>
+                                <td><?= e($m['customer']) ?></td>
+                                <td><a href="index.php?page=jobs&amp;motorcycle_id=<?= (int)$m['id'] ?>">View jobs</a></td>
+                            </tr><?php endforeach; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <div class="modal fade" id="customerModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="actions.php">
+                        <div class="modal-header">
+                            <h5>Add customer &amp; motorcycle</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="customer_create"><input type="hidden" name="return_page" value="customers">
+                            <div class="col-12"><label class="form-label">Customer name</label><input class="form-control" name="name" required maxlength="120"></div>
+                            <div class="col-6"><label class="form-label">Phone</label><input class="form-control" name="phone" required maxlength="40"></div>
+                            <div class="col-6"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="190"></div>
+                            <div class="col-12"><label class="form-label">Address</label><input class="form-control" name="address" maxlength="255"></div>
+                            <hr class="my-2">
+                            <div class="col-6"><label class="form-label">Plate number</label><input class="form-control" name="plate_no" maxlength="30"></div>
+                            <div class="col-6"><label class="form-label">Make</label><input class="form-control" name="make" maxlength="80"></div>
+                            <div class="col-6"><label class="form-label">Model</label><input class="form-control" name="model" maxlength="100"></div>
+                            <div class="col-6"><label class="form-label">Year</label><input class="form-control" type="number" name="year" min="1950" max="<?= date('Y') + 1 ?>"></div>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-primary">Save customer</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+
+    case 'jobs':
+        [$scope, $params] = branch_scope('j.branch_id');
+        if (($user['role_key'] ?? '') === 'mechanic') {
+            $scope .= ' AND j.mechanic_id=?';
+            $params[] = (int)$user['id'];
+        }
+        $customerFilter = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
+        $motorcycleFilter = filter_input(INPUT_GET, 'motorcycle_id', FILTER_VALIDATE_INT);
+        if ($customerFilter) {
+            $scope .= ' AND j.customer_id=?';
+            $params[] = $customerFilter;
+        }
+        if ($motorcycleFilter) {
+            $scope .= ' AND j.motorcycle_id=?';
+            $params[] = $motorcycleFilter;
+        }
+        $stmt = $pdo->prepare("SELECT j.*,c.name customer,c.phone,m.plate_no,m.make,m.model,u.name mechanic,b.name branch,
+      (SELECT GROUP_CONCAT(CONCAT(p.name,' × ',jp.quantity) ORDER BY p.name SEPARATOR ', ') FROM job_order_parts jp JOIN parts p ON p.id=jp.part_id WHERE jp.job_order_id=j.id) used_parts
+      FROM job_orders j JOIN customers c ON c.id=j.customer_id JOIN motorcycles m ON m.id=j.motorcycle_id LEFT JOIN users u ON u.id=j.mechanic_id JOIN branches b ON b.id=j.branch_id WHERE 1=1{$scope} ORDER BY j.created_at DESC LIMIT 150");
+        $stmt->execute($params);
+        $jobs = $stmt->fetchAll();
+        page_heading(
+            'Job orders',
+            'Create repair work orders, assign mechanics, and track customer service and warranty history.',
+            can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#jobModal">＋ New job order</button>' : ''
+        );
+    ?>
+        <section class="card">
+            <div class="card-header">Repair queue</div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Job</th>
+                            <th>Customer / motorcycle</th>
+                            <th>Branch</th>
+                            <th>Mechanic</th>
+                            <th>Work / parts</th>
+                            <th>Estimate</th>
+                            <th>Status / update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($jobs as $job): ?><tr>
+                                <td>#<?= (int)$job['id'] ?><small class="d-block text-muted"><?= e(date('M j', strtotime($job['created_at']))) ?></small></td>
+                                <td><?= e($job['customer']) ?><small class="d-block text-muted"><?= e(trim(($job['plate_no'] ?? '') . ' ' . $job['make'] . ' ' . $job['model'])) ?></small></td>
+                                <td><?= e($job['branch']) ?></td>
+                                <td><?= e($job['mechanic'] ?? 'Unassigned') ?></td>
+                                <td><?= e($job['complaint'] ?: '—') ?><?php if ($job['used_parts']): ?><small class="d-block text-muted">Parts: <?= e($job['used_parts']) ?></small><?php endif; ?><?php if ($job['warranty_until']): ?><small class="d-block text-muted">Warranty to <?= e($job['warranty_until']) ?></small><?php endif; ?></td>
+                                <td><?= money((float)$job['labor_total'] + (float)$job['parts_total']) ?><small class="d-block text-muted">Labor <?= money($job['labor_total']) ?> · Parts <?= money($job['parts_total']) ?></small></td>
+                                <td><?= status_badge($job['status']) ?><form method="post" action="actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="action" value="job_status"><input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>"><input type="hidden" name="return_page" value="jobs"><select class="form-select form-select-sm" name="status"><?php foreach (['Pending', 'In Progress', 'Completed', 'Released'] as $s): ?><option <?= $job['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$jobs): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state"><b>No job orders</b>New service jobs and mechanic tasks will appear here.</div>
+                                </td>
+                            </tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (can_manage()):
+            $customers = $pdo->query('SELECT id,name FROM customers ORDER BY name')->fetchAll();
+            $servicesQuery = 'SELECT id,name,price,warranty_days,branch_id FROM services WHERE is_active=1';
+            if (!is_owner()) $servicesQuery .= ' AND (branch_id IS NULL OR branch_id=' . (int)$user['branch_id'] . ')';
+            $servicesQuery .= ' ORDER BY name';
+            $serviceOptions = $pdo->query($servicesQuery)->fetchAll();
+            $mechanicsQuery = "SELECT u.id,u.name,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE r.role_key='mechanic' AND u.is_active=1";
+            if (!is_owner()) $mechanicsQuery .= ' AND u.branch_id=' . (int)$user['branch_id'];
+            $mechanics = $pdo->query($mechanicsQuery)->fetchAll();
+            $parts = $pdo->query('SELECT id,name,sku,selling_price FROM parts WHERE is_active=1 ORDER BY name')->fetchAll();
+        ?>
+            <div class="modal fade" id="jobModal">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="actions.php">
+                            <div class="modal-header">
+                                <h5>New job order</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="job_create"><input type="hidden" name="return_page" value="jobs">
+                                <?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch</label><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll() as $branch): ?><option value="<?= (int)$branch['id'] ?>"><?= e($branch['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
+                                <div class="col-12"><label class="form-label">Customer</label><select class="form-select" name="customer_id" required>
+                                        <option value="">Select customer</option><?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Motorcycle</label><select class="form-select" name="motorcycle_id" required>
+                                        <option value="">Select motorcycle</option><?php foreach ($pdo->query('SELECT m.id,m.plate_no,m.make,m.model,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY c.name')->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['customer'] . ' · ' . ($m['plate_no'] ?: 'No plate') . ' · ' . $m['make'] . ' ' . $m['model']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Service / labor</label><select class="form-select" name="service_id">
+                                        <option value="">Custom labor (enter price)</option><?php foreach ($serviceOptions as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?> · <?= money($s['price']) ?><?= is_owner() && $s['branch_id'] ? ' · Branch #' . (int)$s['branch_id'] : '' ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-6"><label class="form-label">Custom labor price</label><input class="form-control" type="number" min="0" step=".01" name="labor_total" value="0"></div>
+                                <div class="col-6"><label class="form-label">Assign mechanic</label><select class="form-select" name="mechanic_id">
+                                        <option value="">Unassigned</option><?php foreach ($mechanics as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['name'] . (is_owner() ? ' · ' . $m['branch_name'] : '')) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Parts used (deducted from branch stock)</label>
+                                    <div data-job-parts>
+                                        <div class="transfer-item-row"><select class="form-select" name="job_part_id[]">
+                                                <option value="">No part used</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name'] . ' · ' . $part['sku'] . ' · ' . money($part['selling_price'])) ?></option><?php endforeach; ?>
+                                            </select><input class="form-control" type="number" name="job_part_quantity[]" min="1" value="1" aria-label="Part quantity"><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                    </div><template data-job-part-template>
+                                        <div class="transfer-item-row"><select class="form-select" name="job_part_id[]">
+                                                <option value="">No part used</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name'] . ' · ' . $part['sku'] . ' · ' . money($part['selling_price'])) ?></option><?php endforeach; ?>
+                                            </select><input class="form-control" type="number" name="job_part_quantity[]" min="1" value="1" aria-label="Part quantity"><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                    </template><button class="btn btn-sm btn-outline-primary mt-1" type="button" data-add-job-part>＋ Add part</button>
+                                </div>
+                                <div class="col-12"><label class="form-label">Customer complaint / work requested</label><textarea class="form-control" name="complaint" rows="2" maxlength="2000"></textarea></div>
+                                <div class="col-12"><label class="form-label">Scheduled at (optional)</label><input class="form-control" type="datetime-local" name="scheduled_at"></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Create job</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+    <?php break;
+
+    case 'services':
+        if (is_owner()) $services = $pdo->query('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id ORDER BY s.name')->fetchAll();
+        else {
+            $stmt = $pdo->prepare('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id WHERE s.branch_id IS NULL OR s.branch_id=? ORDER BY s.name');
+            $stmt->execute([(int)$user['branch_id']]);
+            $services = $stmt->fetchAll();
+        }
+        page_heading('Service list & pricing', 'Maintain the labor catalog, estimated durations, and warranty coverage.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#serviceModal">＋ Add service</button>');
+    ?>
+        <section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Service</th>
+                            <th>Branch</th>
+                            <th>Description</th>
+                            <th>Price</th>
+                            <th>Est. time</th>
+                            <th>Warranty</th>
+                            <th>State / actions</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($services as $s): ?><tr>
+                                <td class="fw-semibold"><?= e($s['name']) ?></td>
+                                <td><?= e($s['branch'] ?? 'All branches') ?></td>
+                                <td><?= e($s['description'] ?? '—') ?></td>
+                                <td><?= money($s['price']) ?></td>
+                                <td><?= (int)$s['estimated_minutes'] ?> min</td>
+                                <td><?= (int)$s['warranty_days'] ?> days</td>
+                                <td><?= (int)$s['is_active'] ? 'Active' : 'Inactive' ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editService<?= (int)$s['id'] ?>">Edit</button>
+                                    <form method="post" action="actions.php" class="d-inline ms-1"><?= csrf_field() ?><input type="hidden" name="action" value="service_toggle"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form><?php else: ?><span class="mini-muted ms-1">Shared</span><?php endif; ?>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$services): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state">No services configured.</div>
+                                </td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach ($services as $s): ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><div class="modal fade" id="editService<?= (int)$s['id'] ?>">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="actions.php">
+                            <div class="modal-header">
+                                <h5>Edit service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="service_update"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services">
+                                <div class="col-12"><label class="form-label">Name</label><input class="form-control" name="name" value="<?= e($s['name']) ?>" maxlength="140" required></div>
+                                <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"><?= e($s['description'] ?? '') ?></textarea></div>
+                                <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" value="<?= e($s['price']) ?>" min="0" step=".01" required></div>
+                                <div class="col-4"><label class="form-label">Minutes</label><input class="form-control" type="number" name="estimated_minutes" value="<?= (int)$s['estimated_minutes'] ?>" min="1" required></div>
+                                <div class="col-4"><label class="form-label">Warranty days</label><input class="form-control" type="number" name="warranty_days" value="<?= (int)$s['warranty_days'] ?>" min="0" required></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Save changes</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div><?php endif; ?><?php endforeach; ?>
+        <div class="modal fade" id="serviceModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="actions.php">
+                        <div class="modal-header">
+                            <h5>Add service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="service_create"><input type="hidden" name="return_page" value="services">
+                            <div class="col-12"><label class="form-label">Service name</label><input class="form-control" name="name" required maxlength="140"></div>
+                            <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+                            <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" min="0" step=".01" required></div>
+                            <div class="col-4"><label class="form-label">Minutes</label><input class="form-control" type="number" name="estimated_minutes" min="1" value="30"></div>
+                            <div class="col-4"><label class="form-label">Warranty days</label><input class="form-control" type="number" name="warranty_days" min="0" value="0"></div><?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch (optional)</label><select class="form-select" name="branch_id">
+                                        <option value="">All branches</option><?php foreach ($pdo->query('SELECT id,name FROM branches')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?>
+                                    </select></div><?php endif; ?>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-primary">Save service</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+
+    case 'schedule':
+        [$scope, $params] = branch_scope('a.branch_id');
+        $stmt = $pdo->prepare("SELECT a.*,c.name customer,m.plate_no,m.make,m.model,u.name mechanic,b.name branch FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN motorcycles m ON m.id=a.motorcycle_id LEFT JOIN users u ON u.id=a.mechanic_id JOIN branches b ON b.id=a.branch_id WHERE 1=1{$scope} ORDER BY a.scheduled_at LIMIT 150");
+        $stmt->execute($params);
+        $appointments = $stmt->fetchAll();
+        page_heading('Mechanic schedule', 'Review upcoming appointments and update their status.', can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appointmentModal">＋ New appointment</button>' : '');
+    ?>
+        <section class="card">
+            <div class="card-header">Appointments</div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date &amp; time</th>
+                            <th>Customer</th>
+                            <th>Motorcycle</th>
+                            <th>Branch</th>
+                            <th>Mechanic</th>
+                            <th>Notes</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($appointments as $a): ?><tr>
+                                <td><?= e(date('M j, Y g:i A', strtotime($a['scheduled_at']))) ?></td>
+                                <td><?= e($a['customer']) ?></td>
+                                <td><?= e(trim(($a['plate_no'] ?: '') . ' ' . $a['make'] . ' ' . $a['model'])) ?></td>
+                                <td><?= e($a['branch']) ?></td>
+                                <td><?= e($a['mechanic'] ?? 'Unassigned') ?></td>
+                                <td><?= e($a['notes'] ?? '—') ?></td>
+                                <td><?= status_badge($a['status']) ?><form method="post" action="actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$appointments): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state"><b>No appointments scheduled</b>Create an appointment to add it to the mechanic calendar.</div>
+                                </td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (can_manage()): ?><div class="modal fade" id="appointmentModal">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="actions.php">
+                            <div class="modal-header">
+                                <h5>Schedule appointment</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="appointment_create"><input type="hidden" name="return_page" value="schedule">
+                                <?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch</label><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll() as $branch): ?><option value="<?= (int)$branch['id'] ?>"><?= e($branch['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
+                                <div class="col-12"><label class="form-label">Customer</label><select class="form-select" name="customer_id" required>
+                                        <option value="">Select</option><?php foreach ($pdo->query('SELECT id,name FROM customers ORDER BY name')->fetchAll() as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Motorcycle</label><select class="form-select" name="motorcycle_id" required><?php foreach ($pdo->query('SELECT m.id,m.plate_no,m.make,m.model,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY c.name')->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['customer'] . ' · ' . ($m['plate_no'] ?: 'No plate') . ' · ' . $m['make'] . ' ' . $m['model']) ?></option><?php endforeach; ?></select></div>
+                                <div class="col-12"><label class="form-label">Date and time</label><input class="form-control" type="datetime-local" name="scheduled_at" required></div>
+                                <div class="col-6"><label class="form-label">Mechanic</label><select class="form-select" name="mechanic_id">
+                                        <option value="">Any available</option><?php $mechStmt = $pdo->prepare("SELECT u.id,u.name FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='mechanic' AND u.is_active=1" . (!is_owner() ? ' AND u.branch_id=?' : ''));
+                                                                                $mechStmt->execute(is_owner() ? [] : [(int)$user['branch_id']]);
+                                                                                foreach ($mechStmt->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-6"><label class="form-label">Duration (min)</label><input class="form-control" type="number" name="duration_minutes" min="15" value="60"></div>
+                                <div class="col-12"><label class="form-label">Notes</label><input class="form-control" name="notes" maxlength="255"></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Save appointment</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div><?php endif; ?>
+    <?php break;
+
+    case 'reports':
+        [$scope, $params] = branch_scope('t.branch_id');
+        $summary = $pdo->prepare("SELECT
+            COALESCE(SUM(CASE WHEN DATE(t.created_at)=CURDATE() THEN t.total ELSE 0 END),0) today,
+            COALESCE(SUM(CASE WHEN t.created_at>=DATE_SUB(CURDATE(),INTERVAL WEEKDAY(CURDATE()) DAY) THEN t.total ELSE 0 END),0) week,
+            COALESCE(SUM(CASE WHEN YEAR(t.created_at)=YEAR(CURDATE()) AND MONTH(t.created_at)=MONTH(CURDATE()) THEN t.total ELSE 0 END),0) month
+            FROM transactions t WHERE t.status='Completed'{$scope}");
+        $summary->execute($params);
+        $salesSummary = $summary->fetch();
+        $totals = $pdo->prepare("SELECT DATE(t.created_at) day,COUNT(*) orders,SUM(t.total) sales FROM transactions t WHERE t.status='Completed' AND t.created_at>=DATE_SUB(CURDATE(),INTERVAL 30 DAY){$scope} GROUP BY DATE(t.created_at) ORDER BY day DESC");
+        $totals->execute($params);
+        $daily = $totals->fetchAll();
+        $stock = $pdo->prepare("SELECT b.name branch,p.sku,p.name,p.category,bi.quantity,p.reorder_level,p.unit_cost,p.selling_price FROM branch_inventory bi JOIN branches b ON b.id=bi.branch_id JOIN parts p ON p.id=bi.part_id WHERE 1=1" . (is_owner() && !empty($_GET['branch_id']) ? ' AND bi.branch_id=?' : (!is_owner() ? ' AND bi.branch_id=?' : '')) . ' ORDER BY b.name,p.name');
+        $stockParams = (is_owner() && !empty($_GET['branch_id'])) ? [(int)$_GET['branch_id']] : (!is_owner() ? [(int)$user['branch_id']] : []);
+        $stock->execute($stockParams);
+        $stockRows = $stock->fetchAll();
+        page_heading('Reports', 'Review branch performance, inventory levels, and repair workload. Export as Excel CSV or print to PDF.');
+        branch_filter($pdo);
+    ?><div class="row g-3 mb-3"><?php foreach ([['Today', money($salesSummary['today'])], ['This week', money($salesSummary['week'])], ['This month', money($salesSummary['month'])]] as [$label, $value]): ?><div class="col-md-4"><section class="card metric-card"><div class="metric-label"><?= e($label) ?> sales</div><div class="metric-value"><?= e($value) ?></div></section></div><?php endforeach; ?></div>
+        <div class="row g-3 mb-3"><?php foreach (['sales' => 'Sales by day', 'stock' => 'Stock report', 'jobs' => 'Job order report'] as $key => $label): ?><div class="col-md-4">
+                    <section class="card">
+                        <div class="card-body">
+                            <div class="section-title"><?= e($label) ?></div>
+                            <p class="mini-muted">Includes your permitted branch scope.</p><a class="btn btn-outline-primary" href="export.php?type=<?= e($key) ?><?= !empty($_GET['branch_id']) ? '&branch_id=' . (int)$_GET['branch_id'] : '' ?>">Download Excel CSV</a> <a class="btn btn-sm btn-outline-secondary" target="_blank" href="print-report.php?type=<?= e($key) ?><?= !empty($_GET['branch_id']) ? '&branch_id=' . (int)$_GET['branch_id'] : '' ?>">Print / PDF</a>
+                        </div>
+                    </section>
+                </div><?php endforeach; ?></div>
+        <div class="row g-3">
+            <div class="col-xl-6">
+                <section class="card">
+                    <div class="card-header">Sales · last 30 days</div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Transactions</th>
+                                    <th>Sales</th>
+                                </tr>
+                            </thead>
+                            <tbody><?php foreach ($daily as $d): ?><tr>
+                                        <td><?= e(date('M j, Y', strtotime($d['day']))) ?></td>
+                                        <td><?= (int)$d['orders'] ?></td>
+                                        <td><?= money($d['sales']) ?></td>
+                                    </tr><?php endforeach;
+                                        if (!$daily): ?><tr>
+                                        <td colspan="3" class="text-center text-muted py-4">No sales data in this period.</td>
+                                    </tr><?php endif; ?></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xl-6">
+                <section class="card">
+                    <div class="card-header">Inventory snapshot</div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Branch</th>
+                                    <th>SKU / part</th>
+                                    <th>Qty</th>
+                                    <th>Stock value</th>
+                                </tr>
+                            </thead>
+                            <tbody><?php foreach (array_slice($stockRows, 0, 50) as $s): ?><tr>
+                                        <td><?= e($s['branch']) ?></td>
+                                        <td><?= e($s['sku'] . ' · ' . $s['name']) ?></td>
+                                        <td><?= (int)$s['quantity'] ?><?php if ((int)$s['quantity'] <= (int)$s['reorder_level']): ?> <span class="badge badge-soft-amber">Low</span><?php endif; ?></td>
+                                        <td><?= money((int)$s['quantity'] * (float)$s['unit_cost']) ?></td>
+                                    </tr><?php endforeach; ?></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    <?php break;
+
+    case 'users':
+        if (is_owner())         $users = $pdo->query('SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id ORDER BY u.name')->fetchAll();
+        else {
+            $stmt = $pdo->prepare('SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE u.branch_id=? ORDER BY u.name');
+            $stmt->execute([(int)$user['branch_id']]);
+            $users = $stmt->fetchAll();
+        }
+        page_heading('User management', 'Create staff accounts for permitted branches, assign roles, and deactivate accounts when access should end.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal">＋ Add user</button>');
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Branch</th>
+                            <th>Role</th>
+                            <th>Last sign in</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($users as $u): ?><tr>
+                                <td><?= e($u['name']) ?></td>
+                                <td><?= e($u['email']) ?></td>
+                                <td><?= e($u['branch_name'] ?? 'All branches') ?></td>
+                                <td><?= e($u['role_name']) ?></td>
+                                <td><?= e($u['last_login_at'] ? date('M j, Y g:i A', strtotime($u['last_login_at'])) : 'Never') ?></td>
+                                <td><?= (int)$u['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><?php if (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true)): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editUser<?= (int)$u['id'] ?>">Edit</button><?php endif; ?><?php if ((int)$u['id'] !== (int)$user['id'] && (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true))): ?><form class="d-inline" method="post" action="actions.php"><?= csrf_field() ?><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form><?php endif; ?></td>
+                            </tr><?php endforeach; ?>                            </tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach($users as $u): ?><div class="modal fade" id="editUser<?= (int)$u['id'] ?>"><div class="modal-dialog"><div class="modal-content"><form method="post" action="actions.php"><div class="modal-header"><h5>Edit user account</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><?= csrf_field() ?><input type="hidden" name="action" value="user_update"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><label class="form-label">Name</label><input class="form-control mb-2" name="name" value="<?= e($u['name']) ?>" maxlength="120" required><label class="form-label">Email</label><input class="form-control" type="email" name="email" value="<?= e($u['email']) ?>" maxlength="190" required></div><div class="modal-footer"><button class="btn btn-primary">Save changes</button></div></form></div></div></div><?php endforeach; ?>
+        <div class="modal fade" id="userModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="actions.php">
+                        <div class="modal-header">
+                            <h5>Create staff user</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="user_create"><input type="hidden" name="return_page" value="users">
+                            <div class="col-12"><label class="form-label">Name</label><input class="form-control" name="name" maxlength="120" required></div>
+                            <div class="col-12"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="190" required></div>
+                            <div class="col-12"><label class="form-label">Temporary password (10+ characters)</label><input class="form-control" type="password" name="password" minlength="10" required></div>
+                            <div class="col-6"><label class="form-label">Role</label><select class="form-select" name="role_id" required><?php foreach ($pdo->query('SELECT id,name FROM roles' . (!is_owner() ? ' WHERE role_key IN ("cashier","mechanic")' : '') . ' ORDER BY id')->fetchAll() as $r): ?><option value="<?= (int)$r['id'] ?>"><?= e($r['name']) ?></option><?php endforeach; ?></select></div>
+                            <div class="col-6"><label class="form-label">Branch</label><?php if (is_owner()): ?><select class="form-select" name="branch_id">
+                                        <option value="">All branches (owner only)</option><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?>
+                                    </select><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><input class="form-control" value="<?= e($user['branch_name']) ?>" disabled><?php endif; ?></div>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-primary">Create account</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+
+    case 'branches':
+        $branches = $pdo->query('SELECT b.*,COUNT(DISTINCT u.id) staff_count FROM branches b LEFT JOIN users u ON u.branch_id=b.id GROUP BY b.id ORDER BY b.name')->fetchAll();
+        page_heading('Branch management', 'Maintain locations and branch access for the centralized inventory workspace.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#branchModal">＋ Add branch</button>');
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Branch</th>
+                            <th>Code</th>
+                            <th>Address</th>
+                            <th>Phone</th>
+                            <th>Staff</th>
+                            <th>Status / actions</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($branches as $b): ?><tr>
+                                <td class="fw-semibold"><?= e($b['name']) ?></td>
+                                <td><?= e($b['code']) ?></td>
+                                <td><?= e($b['address']) ?></td>
+                                <td><?= e($b['phone'] ?? '—') ?></td>
+                                <td><?= (int)$b['staff_count'] ?></td>
+                                <td><?= (int)$b['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editBranch<?= (int)$b['id'] ?>">Edit</button><form class="d-inline" method="post" action="actions.php"><?= csrf_field() ?><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form>
+                                </td>
+                            </tr><?php endforeach; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach($branches as $b): ?><div class="modal fade" id="editBranch<?= (int)$b['id'] ?>"><div class="modal-dialog"><div class="modal-content"><form method="post" action="actions.php"><div class="modal-header"><h5>Edit branch</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><?= csrf_field() ?><input type="hidden" name="action" value="branch_update"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><label class="form-label">Name</label><input class="form-control mb-2" name="name" value="<?= e($b['name']) ?>" maxlength="120" required><label class="form-label">Code</label><input class="form-control mb-2" name="code" value="<?= e($b['code']) ?>" maxlength="20" required><label class="form-label">Address</label><input class="form-control mb-2" name="address" value="<?= e($b['address']) ?>" maxlength="255" required><label class="form-label">Phone</label><input class="form-control" name="phone" value="<?= e($b['phone']??'') ?>" maxlength="40"></div><div class="modal-footer"><button class="btn btn-primary">Save changes</button></div></form></div></div></div><?php endforeach; ?>
+        <div class="modal fade" id="branchModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="actions.php">
+                        <div class="modal-header">
+                            <h5>Add branch</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="action" value="branch_create"><input type="hidden" name="return_page" value="branches"><label class="form-label">Branch name</label><input class="form-control mb-2" name="name" maxlength="120" required><label class="form-label">Branch code</label><input class="form-control mb-2" name="code" maxlength="20" required><label class="form-label">Address</label><input class="form-control mb-2" name="address" maxlength="255" required><label class="form-label">Phone</label><input class="form-control" name="phone" maxlength="40"></div>
+                        <div class="modal-footer"><button class="btn btn-primary">Save branch</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+
+    case 'activity':
+        [$scope, $params] = branch_scope('al.branch_id');
+        $stmt = $pdo->prepare("SELECT al.*,u.name user_name,b.name branch_name FROM activity_logs al LEFT JOIN users u ON u.id=al.user_id LEFT JOIN branches b ON b.id=al.branch_id WHERE 1=1{$scope} ORDER BY al.created_at DESC LIMIT 250");
+        $stmt->execute($params);
+        $logs = $stmt->fetchAll();
+        page_heading('Activity log', 'A traceable record of sign-ins, sales, inventory updates, and administrative actions.');
+        branch_filter($pdo);
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date / time</th>
+                            <th>User</th>
+                            <th>Branch</th>
+                            <th>Action</th>
+                            <th>Record</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($logs as $log): ?><tr>
+                                <td><?= e(date('M j, Y g:i A', strtotime($log['created_at']))) ?></td>
+                                <td><?= e($log['user_name'] ?? 'System') ?></td>
+                                <td><?= e($log['branch_name'] ?? '—') ?></td>
+                                <td><?= e($log['action']) ?></td>
+                                <td><?= e(trim(($log['entity_type'] ?? '') . ' ' . ($log['entity_id'] ?? ''))) ?></td>
+                                <td><?= e($log['details'] ?? '—') ?></td>
+                            </tr><?php endforeach;
+                                if (!$logs): ?><tr>
+                                <td colspan="6" class="text-center text-muted py-4">No activity recorded yet.</td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section><?php break;
+
+                case 'help':
+                    page_heading('Help & FAQ', 'Quick guidance for staff using the Herb & Angel Motorshop workspace.');
+                    ?><section class="card">
+            <div class="card-body">
+                <?php foreach (
+                        [
+                            ['How do I record new stock?', 'Open Inventory and use Record stock movement → Stock in. Enter the item, quantity, unit cost, and supplier or delivery reference. Each stock-in creates a FIFO cost batch.'],
+                            ['How are sales and receipts handled?', 'Open Point of sale, search or scan an item, add it to the cart, select payment, and complete checkout. A receipt is created automatically and can be printed from Sales history.'],
+                            ['How do I request stock from another branch?', 'Branch managers open Stock transfers, create a request, select the receiving branch and item quantities, and send it to the owner for approval. Approval moves stock out/in automatically.'],
+                            ['How does customer credit work?', 'Select Customer credit at checkout, choose a customer, record any amount paid and set a due date. Customer credit shows the remaining balance; receive full or partial payments there.'],
+                            ['How do mechanics update a repair?', 'Mechanics use Job orders to view their assigned queue and change status to In Progress, Completed, or Released. Appointments are available under Mechanic schedule.'],
+                            ['How do I reset my password?', 'Use Forgot your password on the sign-in page. The reset email must be deliverable from the XAMPP PHP mail configuration. Reset links expire after one hour.'],
+                            ['Who can view cross-branch data?', 'Only Super Admin accounts can view all branch records. Admin, cashier, and mechanic accounts are restricted to their assigned branch and role permissions.'],
+                            ['How do I export reports?', 'Open Reports and choose a CSV download. CSV files can be opened in Microsoft Excel. Print receipts using the receipt page print button.'],
+                        ] as [$q, $a]
+                    ): ?><div class="faq-item">
+                        <div class="fw-semibold mb-1"><?= e($q) ?></div>
+                        <div class="text-muted"><?= e($a) ?></div>
+                    </div><?php endforeach; ?>
+            </div>
+        </section><?php break;
+
+                case 'permissions':
+                    $roleRows = $pdo->query("SELECT id,role_key,name FROM roles WHERE role_key IN ('admin','cashier','mechanic') ORDER BY id")->fetchAll();
+                    $permissionRows = $pdo->query('SELECT role_id,module_key,can_access FROM role_permissions')->fetchAll();
+                    $permissionMap = [];
+                    foreach ($permissionRows as $permissionRow) {
+                        $permissionMap[(int)$permissionRow['role_id']][$permissionRow['module_key']] = (bool)$permissionRow['can_access'];
+                    }
+                    $permissionModules = [
+                        'inventory' => 'Inventory',
+                        'transfers' => 'Stock transfers',
+                        'pos' => 'Point of sale',
+                        'sales' => 'Sales history',
+                        'customers' => 'Customers & credit',
+                        'jobs' => 'Job orders',
+                        'services' => 'Service list',
+                        'schedule' => 'Mechanic schedule',
+                        'reports' => 'Reports',
+                        'users' => 'User management',
+                        'activity' => 'Activity log',
+                        'help' => 'Help & FAQ',
+                    ];
+                    page_heading('Role permissions', 'Choose which application modules Admin, Cashier, and Mechanic accounts can open. Super Admin access is always unrestricted.');
+                    ?>
+        <section class="card">
+            <div class="card-header">Module access by role</div>
+            <form method="post" action="actions.php"><?= csrf_field() ?><input type="hidden" name="action" value="permissions_save"><input type="hidden" name="return_page" value="permissions">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Module</th><?php foreach ($roleRows as $roleRow): ?><th><?= e($roleRow['name']) ?></th><?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($permissionModules as $moduleKey => $moduleName): ?><tr>
+                                    <td class="fw-semibold"><?= e($moduleName) ?></td>
+                                    <?php foreach ($roleRows as $roleRow): ?><td><input class="form-check-input" type="checkbox" name="permissions[<?= (int)$roleRow['id'] ?>][<?= e($moduleKey) ?>]" value="1" <?= !empty($permissionMap[(int)$roleRow['id']][$moduleKey]) ? 'checked' : '' ?> aria-label="<?= e($roleRow['name'] . ' access to ' . $moduleName) ?>"></td><?php endforeach; ?>
+                                </tr><?php endforeach; ?>
+                            <tr>
+                                <td class="fw-semibold">Dashboard</td>
+                                <?php foreach ($roleRows as $roleRow): ?><td><?= !empty($permissionMap[(int)$roleRow['id']]['dashboard']) ? '<span class="badge badge-soft-green">Always available</span>' : '<span class="badge badge-soft-red">Disabled</span>' ?></td><?php endforeach; ?>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body d-flex justify-content-between align-items-center"><span class="mini-muted">Branch scope and privileged actions remain enforced on the server.</span><button class="btn btn-primary">Save permissions</button></div>
+            </form>
+        </section><?php break;
+            }

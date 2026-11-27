@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+if (!current_user()) redirect('login.php');
+require_module('reports');
+$type = (string)($_GET['type'] ?? '');
+$branch = (int)($_GET['branch_id'] ?? 0);
+if (!is_owner()) $branch = (int)current_user()['branch_id'];
+$where = $branch ? ' WHERE t.branch_id = ?' : '';
+$params = $branch ? [$branch] : [];
+$filename = 'ham-report-' . date('Ymd') . '.csv';
+switch ($type) {
+    case 'sales':
+        $sql = "SELECT t.receipt_no,b.name AS branch,t.created_at,t.status,c.name AS customer,u.name AS cashier,t.subtotal,t.discount,t.total,t.amount_paid,t.change_due,t.payment_method FROM transactions t JOIN branches b ON b.id=t.branch_id JOIN users u ON u.id=t.cashier_id LEFT JOIN customers c ON c.id=t.customer_id{$where} ORDER BY t.created_at DESC";
+        $filename = 'ham-sales-' . date('Ymd') . '.csv';
+        break;
+    case 'stock':
+        $whereStock = $branch ? ' WHERE bi.branch_id = ?' : '';
+        $sql = "SELECT b.name AS branch,p.sku,p.barcode,p.name,p.category,p.brand,bi.quantity,p.reorder_level,p.unit_cost,p.selling_price,(bi.quantity*p.unit_cost) AS stock_cost_value FROM branch_inventory bi JOIN branches b ON b.id=bi.branch_id JOIN parts p ON p.id=bi.part_id{$whereStock} ORDER BY b.name,p.name";
+        $filename = 'ham-stock-' . date('Ymd') . '.csv';
+        break;
+    case 'jobs':
+        $whereJobs = $branch ? ' WHERE j.branch_id = ?' : '';
+        $sql = "SELECT j.id,b.name AS branch,j.status,j.created_at,j.scheduled_at,j.released_at,c.name AS customer,m.plate_no,m.make,m.model,u.name AS mechanic,j.complaint,j.labor_total,j.parts_total,j.warranty_until FROM job_orders j JOIN branches b ON b.id=j.branch_id JOIN customers c ON c.id=j.customer_id JOIN motorcycles m ON m.id=j.motorcycle_id LEFT JOIN users u ON u.id=j.mechanic_id{$whereJobs} ORDER BY j.created_at DESC";
+        $params = $branch ? [$branch] : [];
+        $filename = 'ham-job-orders-' . date('Ymd') . '.csv';
+        break;
+    default:
+        http_response_code(400);
+        exit('Unknown report type.');
+}
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+header('Content-Type: text/csv; charset=utf-8');
+header('Content-Disposition: attachment; filename="' . $filename . '"');
+header('X-Content-Type-Options: nosniff');
+$out = fopen('php://output', 'wb');
+fwrite($out, "\xEF\xBB\xBF");
+$first = true;
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    if ($first) {
+        fputcsv($out, array_keys($row));
+        $first = false;
+    }
+    $safe = array_map(static function ($value) {
+        if (is_string($value) && preg_match('/^[\s]*[=+\-@]/', $value)) return "'" . $value;
+        return $value;
+    }, $row);
+    fputcsv($out, $safe);
+}
+if ($first) fputcsv($out, ['No records']);
+fclose($out);

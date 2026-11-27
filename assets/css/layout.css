@@ -1,0 +1,285 @@
+.app-shell {
+    min-height: 100vh;
+    display: flex
+}
+
+
+.logos-herb {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+
+.logos-herb .images {
+    width: 45px;
+    height: 45px;
+    border-radius: 4px;
+}
+
+
+.brand-mark-large {
+    margin: 0 auto 15px;
+    width: 58px;
+    height: 58px;
+    font-size: 30px
+}
+
+
+.top-avatar {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #DCFCE7;
+    color: #14532D;
+    font-weight: 700
+}
+
+
+.main-column {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column
+}
+
+
+.topbar {
+    height: 76px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 30px;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 5
+}
+
+
+.top-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.4px
+}
+
+
+.top-subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px
+}
+
+
+.topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #4B5563;
+    font-size: 12px
+}
+
+
+.status-dot {
+    height: 8px;
+    width: 8px;
+    background: #22C55E;
+    border-radius: 50%
+}
+
+
+.top-avatar {
+    width: 31px;
+    height: 31px;
+    margin-left: 5px
+}
+
+
+.menu-toggle {
+    display: none;
+    background: none;
+    border: 0;
+    font-size: 20px
+}
+
+
+.content {
+    padding: 26px 30px;
+    flex: 1;
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto
+}
+
+
+.app-footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 30px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+
+.app-footer span {
+    padding: 0 6px;
+    color: #A3A3A3
+}
+
+@media(max-width:900px) {
+
+    .menu-toggle {
+        display: block
+    }
+
+
+    .topbar {
+        padding: 0 17px
+    }
+
+
+    .content {
+        padding: 20px 16px
+    }
+
+
+    .app-footer {
+        padding: 14px 16px
+    }
+
+
+    .topbar-right>span:not(.status-dot):not(.top-avatar) {
+        display: none
+    }
+}
+
+@media(max-width:575px) {
+
+
+    .app-footer {
+        font-size: 10px
+    }
+}
+
+
+@media(min-width:720px) {
+
+    .menu-toggle {
+        display: none !important
+    }
+}
+
+
+/* Shared role header and responsive topbar details. */
+.topbar-brand {
+    display: block;
+    flex: none;
+}
+
+.topbar-brand img {
+    width: 36px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.topbar-right form {
+    margin: 0;
+}
+
+.branch-switcher {
+    width: 190px;
+}
+
+@media (max-width: 991.98px) {
+    .topbar-brand img {
+        width: 32px;
+        height: 32px;
+    }
+
+    .topbar {
+        gap: 10px;
+    }
+
+    .menu-toggle {
+        display: block;
+    }
+
+    .branch-switcher {
+        width: 145px;
+    }
+
+    .topbar-right {
+        gap: 6px;
+    }
+
+    .topbar .topbar-right>span.topbar-user,
+    .topbar .topbar-right>span.badge {
+        display: inline-flex;
+    }
+}
+
+@media (max-width: 575px) {
+    .topbar {
+        gap: 7px;
+        padding: 0 10px;
+    }
+
+    .topbar-brand img {
+        width: 28px;
+        height: 28px;
+    }
+
+    .topbar-heading {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .topbar .top-title {
+        font-size: 15px;
+    }
+
+    .topbar .top-subtitle {
+        display: none;
+    }
+
+    .branch-switcher {
+        width: 82px;
+        flex: none;
+    }
+
+    .topbar-right {
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .topbar .topbar-right>span.topbar-user {
+        display: inline-block;
+        max-width: 45px;
+        font-size: 10px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .topbar .topbar-right>span.badge {
+        display: inline-flex;
+        font-size: 8px;
+        padding: .3em .5em;
+    }
+
+    .topbar-right .status-dot {
+        display: none;
+    }
+
+    .topbar-right button {
+        padding: .25rem .4rem;
+    }
+
+    .topbar-right button .ms-1 {
+        display: none !important;
+    }
+}

@@ -1,0 +1,679 @@
+<?php
+
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+if (!current_user()) redirect('login.php');
+$user = current_user();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    exit('Method not allowed.');
+}
+verify_csrf();
+
+$action = (string)($_POST['action'] ?? '');
+$returnPage = (string)($_POST['return_page'] ?? 'dashboard');
+$returnPages = ['dashboard', 'inventory', 'transfers', 'pos', 'sales', 'customers', 'jobs', 'services', 'schedule', 'reports', 'users', 'branches', 'activity', 'help'];
+if (!in_array($returnPage, $returnPages, true)) $returnPage = 'dashboard';
+$actionModules = [
+    'part_create' => 'inventory',
+    'stock_move' => 'inventory',
+    'transfer_request' => 'transfers',
+    'transfer_approve' => 'transfers',
+    'transfer_reject' => 'transfers',
+    'sale_create' => 'pos',
+    'sale_void' => 'sales',
+    'customer_create' => 'customers',
+    'credit_payment' => 'customers',
+    'job_create' => 'jobs',
+    'job_status' => 'jobs',
+    'service_create' => 'services',
+    'service_update' => 'services',
+    'service_toggle' => 'services',
+    'appointment_create' => 'schedule',
+    'appointment_status' => 'schedule',
+    'user_create' => 'users',
+    'user_update' => 'users',
+    'user_toggle' => 'users',
+    'branch_create' => 'branches',
+    'branch_update' => 'branches',
+    'branch_toggle' => 'branches',
+    'permissions_save' => 'permissions',
+];
+try {
+    if (!isset($actionModules[$action])) throw new InvalidArgumentException('Unknown action.');
+    require_module($actionModules[$action]);
+
+    switch ($action) {
+        case 'part_create':
+            if (!can_manage()) throw new RuntimeException('Only managers may add inventory parts.');
+            $sku = strtoupper(post_string('sku', 60));
+            $barcode = post_string('barcode', 80, false);
+            $name = post_string('name', 160);
+            $category = post_string('category', 80);
+            $brand = post_string('brand', 80, false);
+            $unitCost = post_amount('unit_cost');
+            $price = post_amount('selling_price');
+            $reorder = post_int('reorder_level', 0);
+            if (is_owner()) {
+                $selectedBranch=require_branch_match(post_int('branch_id',1));
+            } else {
+                $selectedBranch=(int)$user['branch_id'];
+            }
+            $supplierId=filter_var($_POST['supplier_id']??null,FILTER_VALIDATE_INT)?:null;
+            if($supplierId){$supplierCheck=$pdo->prepare('SELECT id FROM suppliers WHERE id=? AND is_active=1');$supplierCheck->execute([$supplierId]);if(!$supplierCheck->fetchColumn())throw new InvalidArgumentException('Choose an active supplier.');}
+            $branchCheck=$pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');$branchCheck->execute([$selectedBranch]);
+            if(!$branchCheck->fetchColumn())throw new InvalidArgumentException('Choose an active branch.');
+            $pdo->beginTransaction();
+            $stmt=$pdo->prepare('INSERT INTO parts (sku,barcode,name,category,brand,supplier_id,unit_cost,selling_price,reorder_level) VALUES (?,?,?,?,?,?,?,?,?)');
+            $stmt->execute([$sku,$barcode !== '' ? $barcode : null,$name,$category,$brand !== '' ? $brand : null,$supplierId,$unitCost,$price,$reorder]);
+            $partId=(int)$pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO branch_inventory (branch_id,part_id,quantity) SELECT id,?,0 FROM branches WHERE is_active=1')->execute([$partId]);
+            $pdo->commit();
+            log_activity($pdo, 'part_created', 'part', (string)$partId, $sku);
+            flash('success', 'Part added to the inventory catalog.');
+            break;
+
+        case 'stock_move':
+            if (!can_manage()) throw new RuntimeException('Only managers may record stock movements.');
+            $branch = require_branch_match(post_int('branch_id', 1));
+            $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $branchCheck->execute([$branch]);
+            if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
+            $part = post_int('part_id', 1);
+            $quantity = post_int('quantity', 1);
+            $type = (string)($_POST['movement_type'] ?? '');
+            if (!in_array($type, ['IN', 'OUT'], true)) throw new InvalidArgumentException('Choose stock in or stock out.');
+            $unitCost = $type === 'IN' ? post_amount('unit_cost') : 0.0;
+            $notes = post_string('notes', 255, false);
+            $pdo->beginTransaction();
+            ensure_inventory_row($pdo, $branch, $part);
+            if ($type === 'IN') {
+                $movementCost = $unitCost;
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity+? WHERE branch_id=? AND part_id=?')->execute([$quantity, $branch, $part]);
+                $pdo->prepare('INSERT INTO inventory_batches (branch_id,part_id,quantity_remaining,unit_cost) VALUES (?,?,?,?)')->execute([$branch, $part, $quantity, $unitCost]);
+                $movement = 'IN';
+            } else {
+                $movementCost = consume_fifo($pdo, $branch, $part, $quantity);
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity-? WHERE branch_id=? AND part_id=?')->execute([$quantity,$branch,$part]);
+                $movement='OUT';
+            }
+            $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,notes) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$branch, $part, $user['id'], $movement, $quantity, $movementCost, $notes ?: null]);
+            $pdo->commit();
+            log_activity($pdo, 'stock_' . $type, 'part', (string)$part, "{$quantity} units; {$notes}");
+            flash('success', 'Stock movement recorded.');
+            break;
+
+        case 'transfer_request':
+            if (!can_manage() || is_owner()) throw new RuntimeException('Branch managers create transfer requests.');
+            $from = (int)$user['branch_id'];
+            $to = post_int('to_branch_id', 1);
+            if ($from === $to) throw new InvalidArgumentException('Choose a different destination branch.');
+            $parts = $_POST['part_id'] ?? [];
+            $quantities = $_POST['item_quantity'] ?? [];
+            if (!is_array($parts) || !is_array($quantities) || count($parts) === 0 || count($parts) !== count($quantities)) throw new InvalidArgumentException('Add at least one valid transfer item.');
+            $items = [];
+            foreach ($parts as $index => $partValue) {
+                $part = filter_var($partValue, FILTER_VALIDATE_INT);
+                $qty = filter_var($quantities[$index] ?? null, FILTER_VALIDATE_INT);
+                if (!$part || !$qty || $qty < 1) throw new InvalidArgumentException('Each transfer item needs a valid part and quantity.');
+                $items[$part] = ($items[$part] ?? 0) + $qty;
+            }
+            $pdo->beginTransaction();
+            $sourceCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $sourceCheck->execute([$from]);
+            if (!$sourceCheck->fetchColumn()) throw new InvalidArgumentException('Your assigned branch is inactive.');
+            $checkBranch = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $checkBranch->execute([$to]);
+            if (!$checkBranch->fetchColumn()) throw new InvalidArgumentException('The destination branch is unavailable.');
+            $idStmt = $pdo->prepare('INSERT INTO stock_transfers (from_branch_id,to_branch_id,requested_by,status,request_notes) VALUES (?,?,?,"Pending",?)');
+            $idStmt->execute([$from, $to, $user['id'], post_string('request_notes', 255, false) ?: null]);
+            $transferId = (int)$pdo->lastInsertId();
+            foreach ($items as $part => $qty) {
+                ensure_inventory_row($pdo, $from, (int)$part);
+                $qtyStmt = $pdo->prepare('SELECT quantity FROM branch_inventory WHERE branch_id=? AND part_id=? FOR UPDATE');
+                $qtyStmt->execute([$from, $part]);
+                if ((int)$qtyStmt->fetchColumn() < $qty) throw new RuntimeException('Not enough stock to request transfer for part ID ' . $part . '.');
+                $pdo->prepare('INSERT INTO stock_transfer_items (transfer_id,part_id,quantity) VALUES (?,?,?)')->execute([$transferId, $part, $qty]);
+            }
+            $pdo->prepare('INSERT INTO stock_transfer_history (transfer_id,user_id,status,notes) VALUES (?,?,?,?)')->execute([$transferId, $user['id'], 'Pending', 'Request submitted']);
+            $pdo->commit();
+            log_activity($pdo, 'transfer_requested', 'transfer', (string)$transferId);
+            flash('success', 'Stock transfer request submitted for owner review.');
+            break;
+
+        case 'transfer_approve':
+        case 'transfer_reject':
+            if (!is_owner()) throw new RuntimeException('Only the Super Admin can review transfers.');
+            $transferId = post_int('transfer_id', 1);
+            $note = post_string('review_notes', 255, false);
+            $pdo->beginTransaction();
+            $transferStmt = $pdo->prepare('SELECT * FROM stock_transfers WHERE id=? FOR UPDATE');
+            $transferStmt->execute([$transferId]);
+            $transfer = $transferStmt->fetch();
+            if (!$transfer || $transfer['status'] !== 'Pending') throw new RuntimeException('This transfer is no longer pending review.');
+            $newStatus = $action === 'transfer_approve' ? 'Approved' : 'Rejected';
+            $pdo->prepare('UPDATE stock_transfers SET status=?,reviewed_by=?,review_notes=? WHERE id=?')->execute([$newStatus, $user['id'], $note ?: null, $transferId]);
+            $pdo->prepare('INSERT INTO stock_transfer_history (transfer_id,user_id,status,notes) VALUES (?,?,?,?)')->execute([$transferId, $user['id'], $newStatus, $note ?: null]);
+            if ($newStatus === 'Approved') {
+                $itemsStmt = $pdo->prepare('SELECT part_id,quantity FROM stock_transfer_items WHERE transfer_id=?');
+                $itemsStmt->execute([$transferId]);
+                foreach ($itemsStmt->fetchAll() as $item) {
+                    $part = (int)$item['part_id'];
+                    $qty = (int)$item['quantity'];
+                    ensure_inventory_row($pdo, (int)$transfer['from_branch_id'], $part);
+                    ensure_inventory_row($pdo, (int)$transfer['to_branch_id'], $part);
+                    $cost = consume_fifo($pdo, (int)$transfer['from_branch_id'], $part, $qty);
+                    $pdo->prepare('UPDATE branch_inventory SET quantity=quantity-? WHERE branch_id=? AND part_id=?')->execute([$qty, $transfer['from_branch_id'], $part]);
+                    $pdo->prepare('UPDATE branch_inventory SET quantity=quantity+? WHERE branch_id=? AND part_id=?')->execute([$qty, $transfer['to_branch_id'], $part]);
+                    $pdo->prepare('INSERT INTO inventory_batches (branch_id,part_id,quantity_remaining,unit_cost) VALUES (?,?,?,?)')->execute([$transfer['to_branch_id'], $part, $qty, $cost]);
+                    $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,reference) VALUES (?,?,?,?,?,?,?)')
+                        ->execute([$transfer['from_branch_id'], $part, $user['id'], 'TRANSFER_OUT', $qty, $cost, 'Transfer #' . $transferId]);
+                    $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,reference) VALUES (?,?,?,?,?,?,?)')
+                        ->execute([$transfer['to_branch_id'], $part, $user['id'], 'TRANSFER_IN', $qty, $cost, 'Transfer #' . $transferId]);
+                }
+                $pdo->prepare('UPDATE stock_transfers SET status="Completed" WHERE id=?')->execute([$transferId]);
+                $pdo->prepare('INSERT INTO stock_transfer_history (transfer_id,user_id,status,notes) VALUES (?,?,?,?)')->execute([$transferId, $user['id'], 'Completed', 'Stock adjusted on approval']);
+            }
+            $pdo->commit();
+            log_activity($pdo, 'transfer_' . $newStatus, 'transfer', (string)$transferId, $note);
+            flash('success', $newStatus === 'Approved' ? 'Transfer approved; branch stock has been adjusted.' : 'Transfer request rejected.');
+            break;
+
+        case 'sale_create':
+            $branch = require_branch_match(post_int('branch_id', 1));
+            $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $branchCheck->execute([$branch]);
+            if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
+            $cart = json_decode((string)($_POST['cart_json'] ?? ''), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($cart) || count($cart) < 1 || count($cart) > 100) throw new InvalidArgumentException('The cart is empty or invalid.');
+            $quantities = [];
+            foreach ($cart as $line) {
+                if (!is_array($line)) throw new InvalidArgumentException('Invalid cart item.');
+                $part = filter_var($line['id'] ?? null, FILTER_VALIDATE_INT);
+                $qty = filter_var($line['quantity'] ?? null, FILTER_VALIDATE_INT);
+                if (!$part || !$qty || $qty < 1 || $qty > 10000) throw new InvalidArgumentException('Cart quantities must be positive whole numbers.');
+                $quantities[$part] = ($quantities[$part] ?? 0) + $qty;
+            }
+            $customerId = filter_var($_POST['customer_id'] ?? null, FILTER_VALIDATE_INT);
+            $payment = (string)($_POST['payment_method'] ?? 'Cash');
+            if (!in_array($payment, ['Cash', 'Credit'], true)) throw new InvalidArgumentException('Invalid payment type.');
+            $discount = post_amount('discount');
+            $paid = post_amount('amount_paid');
+            $dueDate = (string)($_POST['due_date'] ?? '');
+            if ($payment === 'Credit' && !$customerId) throw new InvalidArgumentException('A customer is required for credit sales.');
+            if ($payment === 'Credit' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate) || $dueDate < date('Y-m-d'))) throw new InvalidArgumentException('Choose a valid credit due date.');
+            $pdo->beginTransaction();
+            if ($customerId) {
+                $customerCheck = $pdo->prepare('SELECT id FROM customers WHERE id=?');
+                $customerCheck->execute([$customerId]);
+                if (!$customerCheck->fetchColumn()) throw new InvalidArgumentException('Customer not found.');
+            }
+            $saleLines = [];
+            $subtotal = 0;
+            foreach ($quantities as $part => $qty) {
+                $lineStmt = $pdo->prepare('SELECT p.id,p.name,p.selling_price,p.unit_cost,bi.quantity FROM parts p JOIN branch_inventory bi ON bi.part_id=p.id WHERE p.id=? AND p.is_active=1 AND bi.branch_id=? FOR UPDATE');
+                $lineStmt->execute([$part, $branch]);
+                $product = $lineStmt->fetch();
+                if (!$product) throw new InvalidArgumentException('A selected part is unavailable at this branch.');
+                if ((int)$product['quantity'] < $qty) throw new RuntimeException('Insufficient stock for ' . $product['name'] . '.');
+                $total = (float)$product['selling_price'] * $qty;
+                $subtotal += $total;
+                $saleLines[] = ['part' => $part, 'qty' => $qty, 'price' => (float)$product['selling_price'], 'fallback_cost' => (float)$product['unit_cost'], 'total' => $total];
+            }
+            if ($discount > $subtotal) throw new InvalidArgumentException('Discount cannot exceed the sale subtotal.');
+            $total = round($subtotal - $discount, 2);
+            if ($payment === 'Cash' && $paid < $total) throw new InvalidArgumentException('Cash received must cover the amount due.');
+            if ($payment === 'Credit' && $paid > $total) throw new InvalidArgumentException('Credit payment cannot exceed the amount due.');
+            $receipt = 'HAM-' . $branch . '-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+            $pdo->prepare('INSERT INTO transactions (receipt_no,branch_id,cashier_id,customer_id,subtotal,discount,total,amount_paid,change_due,payment_method) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$receipt, $branch, $user['id'], $customerId ?: null, $subtotal, $discount, $total, $paid, $payment === 'Cash' ? round($paid - $total, 2) : 0, $payment]);
+            $saleId = (int)$pdo->lastInsertId();
+            foreach ($saleLines as $line) {
+                $fifoCost = consume_fifo($pdo, $branch, (int)$line['part'], $line['qty']);
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity-? WHERE branch_id=? AND part_id=?')->execute([$line['qty'], $branch, $line['part']]);
+                $pdo->prepare('INSERT INTO transaction_details (transaction_id,part_id,quantity,unit_price,unit_cost,line_total) VALUES (?,?,?,?,?,?)')
+                    ->execute([$saleId, $line['part'], $line['qty'], $line['price'], $fifoCost, $line['total']]);
+                $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,reference) VALUES (?,?,?,?,?,?,?)')
+                    ->execute([$branch, $line['part'], $user['id'], 'SALE', $line['qty'], $fifoCost, $receipt]);
+            }
+            if ($payment === 'Credit') {
+                $balance = round($total - $paid, 2);
+                $creditStatus=$balance===0.0?'Paid':($paid>0?'Partially Paid':'Open');
+                $pdo->prepare('INSERT INTO credits (transaction_id,customer_id,original_amount,balance,due_date,status) VALUES (?,?,?,?,?,?)')
+                    ->execute([$saleId,$customerId,$total,$balance,$dueDate,$creditStatus]);
+                $creditId = (int)$pdo->lastInsertId();
+                if ($paid > 0) $pdo->prepare('INSERT INTO credit_payments (credit_id,received_by,amount,notes) VALUES (?,?,?,?)')->execute([$creditId, $user['id'], $paid, 'Initial POS payment']);
+            }
+            $pdo->commit();
+            log_activity($pdo, 'sale_completed', 'transaction', (string)$saleId, $receipt . ' · ' . money($total));
+            flash('success', 'Sale completed. Receipt ' . $receipt . ' is ready to print.');
+            redirect('receipt.php?id=' . $saleId);
+
+        case 'sale_void':
+            if (!can_manage()) throw new RuntimeException('Only managers can void transactions.');
+            $saleId = post_int('sale_id', 1);
+            $reason = post_string('void_reason', 255);
+            $pdo->beginTransaction();
+            $saleStmt = $pdo->prepare('SELECT * FROM transactions WHERE id=? FOR UPDATE');
+            $saleStmt->execute([$saleId]);
+            $sale = $saleStmt->fetch();
+            if (!$sale || $sale['status'] !== 'Completed') throw new RuntimeException('Only completed sales can be voided.');
+            if (!is_owner() && (int)$sale['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('You can only void transactions from your branch.');
+            $lines = $pdo->prepare('SELECT part_id,quantity,unit_cost FROM transaction_details WHERE transaction_id=?');
+            $lines->execute([$saleId]);
+            foreach ($lines->fetchAll() as $line) {
+                $branch = (int)$sale['branch_id'];
+                $part = (int)$line['part_id'];
+                $qty = (int)$line['quantity'];
+                ensure_inventory_row($pdo, $branch, $part);
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity+? WHERE branch_id=? AND part_id=?')->execute([$qty, $branch, $part]);
+                $pdo->prepare('INSERT INTO inventory_batches (branch_id,part_id,quantity_remaining,unit_cost) VALUES (?,?,?,?)')->execute([$branch, $part, $qty, $line['unit_cost']]);
+                $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,reference,notes) VALUES (?,?,?,?,?,?,?,?)')
+                    ->execute([$branch, $part, $user['id'], 'IN', $qty, $line['unit_cost'], $sale['receipt_no'], 'Voided sale: ' . $reason]);
+            }
+            $pdo->prepare('UPDATE transactions SET status="Voided",void_reason=?,voided_by=? WHERE id=?')->execute([$reason, $user['id'], $saleId]);
+            $pdo->prepare('UPDATE credits SET balance=0,status="Paid" WHERE transaction_id=?')->execute([$saleId]);
+            $pdo->commit();
+            log_activity($pdo, 'sale_voided', 'transaction', (string)$saleId, $reason);
+            flash('success', 'Sale voided and stock returned. Review any credit payments separately.');
+            break;
+
+        case 'customer_create':
+            $name = post_string('name', 120);
+            $phone = post_string('phone', 40);
+            $email = post_string('email', 190, false);
+            $address = post_string('address', 255, false);
+            $pdo->beginTransaction();
+            $pdo->prepare('INSERT INTO customers (name,phone,email,address) VALUES (?,?,?,?)')->execute([$name, $phone, $email ?: null, $address ?: null]);
+            $customerId = (int)$pdo->lastInsertId();
+            $make = post_string('make', 80, false);
+            $model = post_string('model', 100, false);
+            if ($make !== '' || $model !== '') {
+                if ($make === '' || $model === '') throw new InvalidArgumentException('Enter both motorcycle make and model.');
+                $year = isset($_POST['year']) && $_POST['year'] !== '' ? post_int('year', 1950) : null;
+                $pdo->prepare('INSERT INTO motorcycles (customer_id,plate_no,make,model,year) VALUES (?,?,?,?,?)')
+                    ->execute([$customerId, post_string('plate_no', 30, false) ?: null, $make, $model, $year]);
+            }
+            $pdo->commit();
+            log_activity($pdo, 'customer_created', 'customer', (string)$customerId, $name);
+            flash('success', 'Customer profile saved.');
+            break;
+
+        case 'credit_payment':
+            $creditId = post_int('credit_id', 1);
+            $amount = post_amount('amount', 0.01);
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT cr.*,t.branch_id FROM credits cr JOIN transactions t ON t.id=cr.transaction_id WHERE cr.id=? FOR UPDATE');
+            $stmt->execute([$creditId]);
+            $credit = $stmt->fetch();
+            if (!$credit || $credit['balance'] <= 0) throw new RuntimeException('Credit balance is already settled.');
+            if (!is_owner() && (int)$credit['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('You can only receive payments for your branch.');
+            if ($amount > (float)$credit['balance']) throw new InvalidArgumentException('Payment exceeds the outstanding balance.');
+            $balance = round((float)$credit['balance'] - $amount, 2);
+            $pdo->prepare('INSERT INTO credit_payments (credit_id,received_by,amount) VALUES (?,?,?)')->execute([$creditId, $user['id'], $amount]);
+            $status = $balance === 0.0 ? 'Paid' : 'Partially Paid';
+            $pdo->prepare('UPDATE credits SET balance=?,status=? WHERE id=?')->execute([$balance, $status, $creditId]);
+            $pdo->commit();
+            log_activity($pdo, 'credit_payment', 'credit', (string)$creditId, money($amount));
+            flash('success', 'Credit payment recorded. Remaining balance: ' . money($balance) . '.');
+            break;
+
+        case 'job_create':
+            if (!can_manage()) throw new RuntimeException('Only managers can create job orders.');
+            $branch = require_branch_match(post_int('branch_id', 1));
+            $customer = post_int('customer_id', 1);
+            $motorcycle = post_int('motorcycle_id', 1);
+            $complaint = post_string('complaint', 2000, false);
+            $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $labor = post_amount('labor_total');
+            $mechanic = filter_var($_POST['mechanic_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $scheduled = trim((string)($_POST['scheduled_at'] ?? ''));
+            $scheduledTime = $scheduled !== '' ? strtotime($scheduled) : false;
+            if ($scheduled !== '' && ($scheduledTime === false || $scheduledTime < time())) throw new InvalidArgumentException('Choose a valid future job schedule.');
+            $scheduledAt = $scheduledTime !== false ? date('Y-m-d H:i:s', $scheduledTime) : null;
+            $partIds = $_POST['job_part_id'] ?? [];
+            $partQuantities = $_POST['job_part_quantity'] ?? [];
+            if (!is_array($partIds) || !is_array($partQuantities) || count($partIds) !== count($partQuantities)) throw new InvalidArgumentException('Invalid job parts list.');
+            $jobParts = [];
+            foreach ($partIds as $index => $partValue) {
+                if ($partValue === '' || $partValue === null) continue;
+                $partId = filter_var($partValue, FILTER_VALIDATE_INT);
+                $quantity = filter_var($partQuantities[$index] ?? null, FILTER_VALIDATE_INT);
+                if (!$partId || !$quantity || $quantity < 1) throw new InvalidArgumentException('Each job part needs a valid positive quantity.');
+                $jobParts[$partId] = ($jobParts[$partId] ?? 0) + $quantity;
+            }
+            $pdo->beginTransaction();
+            $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $branchCheck->execute([$branch]);
+            if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
+            $check = $pdo->prepare('SELECT id FROM motorcycles WHERE id=? AND customer_id=?');
+            $check->execute([$motorcycle, $customer]);
+            if (!$check->fetchColumn()) throw new InvalidArgumentException('The motorcycle must belong to the selected customer.');
+            if ($mechanic) {
+                $check = $pdo->prepare("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.branch_id=? AND u.is_active=1 AND r.role_key='mechanic'");
+                $check->execute([$mechanic, $branch]);
+                if (!$check->fetchColumn()) throw new InvalidArgumentException('Select an active mechanic from this branch.');
+            }
+            $warranty = 0;
+            $serviceName = 'Custom labor';
+            if ($serviceId) {
+                $check = $pdo->prepare('SELECT name,price,warranty_days FROM services WHERE id=? AND is_active=1 AND (branch_id IS NULL OR branch_id=?)');
+                $check->execute([$serviceId, $branch]);
+                $service = $check->fetch();
+                if (!$service) throw new InvalidArgumentException('Service is unavailable for this branch.');
+                $serviceName = $service['name'];
+                $labor = (float)$service['price'];
+                $warranty = (int)$service['warranty_days'];
+            }
+            $pdo->prepare('INSERT INTO job_orders (branch_id,customer_id,motorcycle_id,created_by,mechanic_id,complaint,labor_total,scheduled_at,warranty_until) VALUES (?,?,?,?,?,?,?,?,?)')
+                ->execute([$branch, $customer, $motorcycle, $user['id'], $mechanic, $complaint ?: null, $labor, $scheduledAt, null]);
+            $jobId = (int)$pdo->lastInsertId();
+            if ($serviceId || $labor > 0) $pdo->prepare('INSERT INTO job_order_services (job_order_id,service_id,description,price,warranty_days) VALUES (?,?,?,?,?)')->execute([$jobId, $serviceId, $serviceName, $labor, $warranty]);
+            $partsTotal = 0.0;
+            foreach ($jobParts as $partId => $quantity) {
+                $partStmt = $pdo->prepare('SELECT p.name,p.selling_price,bi.quantity FROM parts p JOIN branch_inventory bi ON bi.part_id=p.id WHERE p.id=? AND p.is_active=1 AND bi.branch_id=? FOR UPDATE');
+                $partStmt->execute([$partId, $branch]);
+                $product = $partStmt->fetch();
+                if (!$product) throw new InvalidArgumentException('A selected job part is not available in this branch.');
+                if ((int)$product['quantity'] < $quantity) throw new RuntimeException('Not enough stock for job part ' . $product['name'] . '.');
+                $fifoCost = consume_fifo($pdo, $branch, (int)$partId, $quantity);
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity-? WHERE branch_id=? AND part_id=?')->execute([$quantity, $branch, $partId]);
+                $pdo->prepare('INSERT INTO job_order_parts (job_order_id,part_id,quantity,unit_price) VALUES (?,?,?,?)')->execute([$jobId, $partId, $quantity, $product['selling_price']]);
+                $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,reference,notes) VALUES (?,?,?,?,?,?,?,?)')
+                    ->execute([$branch, $partId, $user['id'], 'OUT', $quantity, $fifoCost, 'Job #' . $jobId, 'Parts used in service']);
+                $partsTotal += (float)$product['selling_price'] * $quantity;
+            }
+            if ($partsTotal > 0) $pdo->prepare('UPDATE job_orders SET parts_total=? WHERE id=?')->execute([$partsTotal, $jobId]);
+            if ($scheduledAt) $pdo->prepare('INSERT INTO appointments (branch_id,customer_id,motorcycle_id,mechanic_id,job_order_id,scheduled_at,notes) VALUES (?,?,?,?,?,?,?)')->execute([$branch, $customer, $motorcycle, $mechanic, $jobId, $scheduledAt, 'Job order #' . $jobId]);
+            $pdo->commit();
+            log_activity($pdo, 'job_created', 'job_order', (string)$jobId);
+            flash('success', 'Job order #' . $jobId . ' created.');
+            break;
+
+        case 'job_status':
+            $jobId = post_int('job_id', 1);
+            $status = post_string('status', 20);
+            if (!in_array($status, ['Pending', 'In Progress', 'Completed', 'Released'], true)) throw new InvalidArgumentException('Invalid job status.');
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT * FROM job_orders WHERE id=? FOR UPDATE');
+            $stmt->execute([$jobId]);
+            $job = $stmt->fetch();
+            if (!$job) throw new RuntimeException('Job order not found.');
+            if (!is_owner() && (int)$job['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('This job is outside your branch.');
+            if (($user['role_key'] ?? '') === 'mechanic' && (int)$job['mechanic_id'] !== (int)$user['id']) throw new RuntimeException('You can only update jobs assigned to you.');
+            $allowedTransitions = ['Pending' => ['In Progress'], 'In Progress' => ['Pending', 'Completed'], 'Completed' => ['Released', 'In Progress'], 'Released' => []];
+            if ($status !== $job['status'] && !in_array($status, $allowedTransitions[$job['status']] ?? [], true)) throw new RuntimeException('This job status transition is not allowed.');
+            $warrantyDate = null;
+            if ($status === 'Completed') {
+                $warrantyStmt = $pdo->prepare('SELECT MAX(warranty_days) FROM job_order_services WHERE job_order_id=?');
+                $warrantyStmt->execute([$jobId]);
+                $warrantyDays = (int)$warrantyStmt->fetchColumn();
+                if ($warrantyDays > 0) $warrantyDate = date('Y-m-d', strtotime("+{$warrantyDays} days"));
+            }
+            $pdo->prepare('UPDATE job_orders SET status=?,released_at=?,warranty_until=COALESCE(?,warranty_until) WHERE id=?')
+                ->execute([$status, $status === 'Released' ? date('Y-m-d H:i:s') : null, $warrantyDate, $jobId]);
+            $pdo->commit();
+            log_activity($pdo, 'job_status_updated', 'job_order', (string)$jobId, $status);
+            flash('success', 'Job order status updated.');
+            break;
+
+        case 'service_create':
+            $name = post_string('name', 140);
+            $description = post_string('description', 2000, false);
+            $price = post_amount('price');
+            $minutes = post_int('estimated_minutes', 1);
+            $warranty = post_int('warranty_days', 0);
+            $serviceBranch = null;
+            if (is_owner() && isset($_POST['branch_id']) && $_POST['branch_id'] !== '') $serviceBranch = post_int('branch_id', 1);
+            elseif (!is_owner()) $serviceBranch = (int)$user['branch_id'];
+            if ($serviceBranch !== null) {
+                $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+                $branchCheck->execute([$serviceBranch]);
+                if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch for this service.');
+            }
+            $pdo->prepare('INSERT INTO services (branch_id,name,description,price,estimated_minutes,warranty_days) VALUES (?,?,?,?,?,?)')->execute([$serviceBranch, $name, $description ?: null, $price, $minutes, $warranty]);
+            log_activity($pdo, 'service_created', 'service', (string)$pdo->lastInsertId(), $name);
+            flash('success', 'Service added to the price list.');
+            break;
+
+        case 'service_toggle':
+            $id = post_int('service_id', 1);
+            $stmt = $pdo->prepare('SELECT branch_id FROM services WHERE id=?');
+            $stmt->execute([$id]);
+            $service = $stmt->fetch();
+            if (!$service) throw new RuntimeException('Service not found.');
+            if (!is_owner() && (int)$service['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('You can only manage services for your branch.');
+            $pdo->prepare('UPDATE services SET is_active=1-is_active WHERE id=?')->execute([$id]);
+            log_activity($pdo, 'service_toggled', 'service', (string)$id);
+            flash('success', 'Service availability updated.');
+            break;
+
+        case 'service_update':
+            $id = post_int('service_id', 1);
+            $name = post_string('name', 140);
+            $description = post_string('description', 2000, false);
+            $price = post_amount('price');
+            $minutes = post_int('estimated_minutes', 1);
+            $warranty = post_int('warranty_days', 0);
+            $stmt = $pdo->prepare('SELECT branch_id FROM services WHERE id=?');
+            $stmt->execute([$id]);
+            $service = $stmt->fetch();
+            if (!$service) throw new RuntimeException('Service not found.');
+            if (!is_owner() && (int)$service['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('You can only edit services for your branch.');
+            $pdo->prepare('UPDATE services SET name=?,description=?,price=?,estimated_minutes=?,warranty_days=? WHERE id=?')
+                ->execute([$name, $description ?: null, $price, $minutes, $warranty, $id]);
+            log_activity($pdo, 'service_updated', 'service', (string)$id, $name);
+            flash('success', 'Service details updated.');
+            break;
+
+        case 'appointment_create':
+            if (!can_manage()) throw new RuntimeException('Only managers can create appointments.');
+            $branch = require_branch_match(post_int('branch_id', 1));
+            $customer = post_int('customer_id', 1);
+            $motorcycle = post_int('motorcycle_id', 1);
+            $scheduled = strtotime(post_string('scheduled_at', 30));
+            if ($scheduled === false || $scheduled < time()) throw new InvalidArgumentException('Appointment must be in the future.');
+            $mechanic = filter_var($_POST['mechanic_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $duration = post_int('duration_minutes', 15);
+            $notes = post_string('notes', 255, false);
+            $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $branchCheck->execute([$branch]);
+            if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
+            $motorcycleCheck = $pdo->prepare('SELECT id FROM motorcycles WHERE id=? AND customer_id=?');
+            $motorcycleCheck->execute([$motorcycle, $customer]);
+            if (!$motorcycleCheck->fetchColumn()) throw new InvalidArgumentException('The motorcycle must belong to the selected customer.');
+            if ($mechanic) {
+                $check = $pdo->prepare("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.branch_id=? AND u.is_active=1 AND r.role_key='mechanic'");
+                $check->execute([$mechanic, $branch]);
+                if (!$check->fetchColumn()) throw new InvalidArgumentException('Selected mechanic is not available at this branch.');
+            }
+            if ($mechanic) {
+                $check = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE mechanic_id=? AND status IN ('Scheduled','Confirmed') AND scheduled_at < DATE_ADD(?,INTERVAL ? MINUTE) AND DATE_ADD(scheduled_at,INTERVAL duration_minutes MINUTE) > ?");
+                $date = date('Y-m-d H:i:s', $scheduled);
+                $check->execute([$mechanic, $date, $duration, $date]);
+                if ((int)$check->fetchColumn() > 0) throw new RuntimeException('The mechanic already has an appointment at that time.');
+            }
+            $pdo->prepare('INSERT INTO appointments (branch_id,customer_id,motorcycle_id,mechanic_id,scheduled_at,duration_minutes,notes) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$branch, $customer, $motorcycle, $mechanic, date('Y-m-d H:i:s', $scheduled), $duration, $notes ?: null]);
+            log_activity($pdo, 'appointment_created', 'appointment', (string)$pdo->lastInsertId());
+            flash('success', 'Appointment scheduled.');
+            break;
+
+        case 'appointment_status':
+            $id = post_int('appointment_id', 1);
+            $status = post_string('status', 20);
+            if (!in_array($status, ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'], true)) throw new InvalidArgumentException('Invalid appointment status.');
+            $stmt = $pdo->prepare('SELECT branch_id FROM appointments WHERE id=?');
+            $stmt->execute([$id]);
+            $appointment = $stmt->fetch();
+            if (!$appointment) throw new RuntimeException('Appointment not found.');
+            if (!is_owner() && (int)$appointment['branch_id'] !== (int)$user['branch_id']) throw new RuntimeException('This appointment is outside your branch.');
+            $pdo->prepare('UPDATE appointments SET status=? WHERE id=?')->execute([$status, $id]);
+            log_activity($pdo, 'appointment_status_updated', 'appointment', (string)$id, $status);
+            flash('success', 'Appointment status updated.');
+            break;
+
+        case 'user_create':
+            if (!can_manage()) throw new RuntimeException('Not permitted.');
+            $name = post_string('name', 120);
+            $email = post_string('email', 190);
+            $password = (string)($_POST['password'] ?? '');
+            $roleId = post_int('role_id', 1);
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Enter a valid email address.');
+            if (strlen($password) < 10 || !preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) throw new InvalidArgumentException('Password must be at least 10 characters and contain a letter and a number.');
+            $roleStmt = $pdo->prepare('SELECT role_key FROM roles WHERE id=?');
+            $roleStmt->execute([$roleId]);
+            $roleKey = $roleStmt->fetchColumn();
+            if (!$roleKey) throw new InvalidArgumentException('Choose a valid role.');
+            if (!is_owner() && !in_array($roleKey, ['cashier', 'mechanic'], true)) throw new RuntimeException('Branch admins can only create cashier and mechanic accounts.');
+            $branchValue = trim((string)($_POST['branch_id'] ?? ''));
+            if (is_owner() && $roleKey === 'super_admin') $branch = null;
+            else $branch = require_branch_match((int)$branchValue);
+            if ($roleKey === 'super_admin' && $branch !== null) throw new InvalidArgumentException('Super Admin accounts must be assigned to all branches.');
+            if ($roleKey !== 'super_admin' && $branch === null) throw new InvalidArgumentException('Select a branch for this user.');
+            if ($branch !== null) {
+                $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+                $branchCheck->execute([$branch]);
+                if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch for this user.');
+            }
+            $pdo->prepare('INSERT INTO users (branch_id,role_id,name,email,password_hash) VALUES (?,?,?,?,?)')->execute([$branch, $roleId, $name, $email, password_hash($password, PASSWORD_DEFAULT)]);
+            log_activity($pdo, 'user_created', 'user', (string)$pdo->lastInsertId(), $email);
+            flash('success', 'User account created.');
+            break;
+
+        case 'user_toggle':
+            $id = post_int('user_id', 1);
+            if ($id === (int)$user['id']) throw new RuntimeException('You cannot deactivate your own account.');
+            $stmt = $pdo->prepare('SELECT u.branch_id,r.role_key FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?');
+            $stmt->execute([$id]);
+            $target = $stmt->fetch();
+            if (!$target) throw new RuntimeException('User not found.');
+            if (!is_owner()) {
+                if ((int)$target['branch_id'] !== (int)$user['branch_id'] || !in_array($target['role_key'], ['cashier', 'mechanic'], true)) throw new RuntimeException('You can only manage cashier and mechanic accounts in your branch.');
+            }
+            $pdo->prepare('UPDATE users SET is_active=1-is_active WHERE id=?')->execute([$id]);
+            log_activity($pdo, 'user_toggled', 'user', (string)$id);
+            flash('success', 'User access updated.');
+            break;
+
+        case 'user_update':
+            $id = post_int('user_id', 1);
+            $name = post_string('name', 120);
+            $email = post_string('email', 190);
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Enter a valid email address.');
+            $stmt = $pdo->prepare('SELECT u.branch_id,r.role_key FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?');
+            $stmt->execute([$id]);
+            $target = $stmt->fetch();
+            if (!$target) throw new RuntimeException('User not found.');
+            if (!is_owner() && ((int)$target['branch_id'] !== (int)$user['branch_id'] || !in_array($target['role_key'], ['cashier', 'mechanic'], true))) {
+                throw new RuntimeException('You can only edit cashier and mechanic accounts in your branch.');
+            }
+            $pdo->prepare('UPDATE users SET name=?,email=? WHERE id=?')->execute([$name, $email, $id]);
+            log_activity($pdo, 'user_updated', 'user', (string)$id, $email);
+            flash('success', 'User account updated.');
+            break;
+
+        case 'branch_create':
+            if (!is_owner()) throw new RuntimeException('Only the Super Admin can add branches.');
+            $name = post_string('name', 120);
+            $code = strtoupper(post_string('code', 20));
+            $address = post_string('address', 255);
+            $phone = post_string('phone', 40, false);
+            $pdo->beginTransaction();
+            $pdo->prepare('INSERT INTO branches (name,code,address,phone) VALUES (?,?,?,?)')->execute([$name, $code, $address, $phone ?: null]);
+            $branchId=(int)$pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO branch_inventory (branch_id,part_id,quantity) SELECT ?,id,0 FROM parts WHERE is_active=1')->execute([$branchId]);
+            $pdo->commit();
+            log_activity($pdo,'branch_created','branch',(string)$branchId,$name);
+            flash('success', 'Branch added.');
+            break;
+
+        case 'branch_toggle':
+            if (!is_owner()) throw new RuntimeException('Only the Super Admin can update branches.');
+            $id = post_int('branch_id', 1);
+            if ($id === (int)$user['branch_id']) throw new RuntimeException('You cannot deactivate your own assigned branch.');
+            $pdo->prepare('UPDATE branches SET is_active=1-is_active WHERE id=?')->execute([$id]);
+            log_activity($pdo, 'branch_toggled', 'branch', (string)$id);
+            flash('success', 'Branch status updated.');
+            break;
+
+        case 'branch_update':
+            if (!is_owner()) throw new RuntimeException('Only the Super Admin can edit branches.');
+            $id = post_int('branch_id', 1);
+            $name = post_string('name', 120);
+            $code = strtoupper(post_string('code', 20));
+            $address = post_string('address', 255);
+            $phone = post_string('phone', 40, false);
+            $pdo->prepare('UPDATE branches SET name=?,code=?,address=?,phone=? WHERE id=?')
+                ->execute([$name, $code, $address, $phone ?: null, $id]);
+            log_activity($pdo, 'branch_updated', 'branch', (string)$id, $name);
+            flash('success', 'Branch details updated.');
+            break;
+
+        case 'permissions_save':
+            if (!is_owner()) throw new RuntimeException('Only the Super Admin can manage role permissions.');
+            $configurableModules = ['inventory','transfers','pos','sales','customers','jobs','services','schedule','reports','users','activity','help'];
+            $submitted = $_POST['permissions'] ?? [];
+            if (!is_array($submitted)) throw new InvalidArgumentException('Invalid permissions data.');
+            $roleRows = $pdo->query("SELECT id,role_key FROM roles WHERE role_key IN ('admin','cashier','mechanic')")->fetchAll();
+            $permissionStmt = $pdo->prepare(
+                'INSERT INTO role_permissions (role_id,module_key,can_access) VALUES (?,?,?)
+                 ON DUPLICATE KEY UPDATE can_access=VALUES(can_access)'
+            );
+            $pdo->beginTransaction();
+            foreach ($roleRows as $roleRow) {
+                foreach ($configurableModules as $moduleKey) {
+                    $allowed = isset($submitted[(int)$roleRow['id']][$moduleKey]) ? 1 : 0;
+                    $permissionStmt->execute([(int)$roleRow['id'], $moduleKey, $allowed]);
+                }
+            }
+            $pdo->commit();
+            log_activity($pdo, 'role_permissions_updated', 'role', null, 'Updated Admin, Cashier, and Mechanic module access');
+            flash('success', 'Role permissions saved. Users will see the updated modules on their next page load.');
+            break;
+    }
+} catch (InvalidArgumentException | RuntimeException $exception) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    flash('danger', $exception->getMessage());
+} catch (Throwable $exception) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('HAM action error [' . $action . ']: ' . $exception->getMessage());
+    flash('danger', 'The operation could not be completed. Check the submitted information and try again.');
+}
+redirect('index.php?page=' . $returnPage);
+
+function ensure_inventory_row(PDO $pdo, int $branch, int $part): void
+{
+    $stmt = $pdo->prepare('SELECT id FROM parts WHERE id=? AND is_active=1');
+    $stmt->execute([$part]);
+    if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Selected part is unavailable.');
+    $pdo->prepare('INSERT IGNORE INTO branch_inventory (branch_id,part_id,quantity) VALUES (?,?,0)')->execute([$branch, $part]);
+}
+
+function consume_fifo(PDO $pdo, int $branch, int $part, int $quantity): float
+{
+    $stmt = $pdo->prepare('SELECT id,quantity_remaining,unit_cost FROM inventory_batches WHERE branch_id=? AND part_id=? AND quantity_remaining>0 ORDER BY received_at,id FOR UPDATE');
+    $stmt->execute([$branch, $part]);
+    $batches = $stmt->fetchAll();
+    $remaining = $quantity;
+    $costTotal = 0.0;
+    foreach ($batches as $batch) {
+        if ($remaining <= 0) break;
+        $take = min($remaining, (int)$batch['quantity_remaining']);
+        $pdo->prepare('UPDATE inventory_batches SET quantity_remaining=quantity_remaining-? WHERE id=?')->execute([$take, $batch['id']]);
+        $costTotal += $take * (float)$batch['unit_cost'];
+        $remaining -= $take;
+    }
+    if ($remaining > 0) {
+        $stock = $pdo->prepare('SELECT quantity FROM branch_inventory WHERE branch_id=? AND part_id=? FOR UPDATE');
+        $stock->execute([$branch, $part]);
+        $available = (int)$stock->fetchColumn();
+        if ($available < $quantity) throw new RuntimeException('Insufficient stock available.');
+        $partCost = $pdo->prepare('SELECT unit_cost FROM parts WHERE id=?');
+        $partCost->execute([$part]);
+        $fallback = (float)$partCost->fetchColumn();
+        $costTotal += ($remaining * $fallback);
+    }
+    return round($costTotal / $quantity, 2);
+}

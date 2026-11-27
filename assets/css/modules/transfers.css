@@ -1,0 +1,8 @@
+
+
+.transfer-item-row {
+    display: grid;
+    grid-template-columns: 1fr 100px 34px;
+    gap: 8px;
+    margin-bottom: 8px
+}

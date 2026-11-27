@@ -1,0 +1,30 @@
+
+
+.inv-part-image {
+    width: 22px;
+    height: 22px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--soft-surface);
+}
+
+
+.inv-part-placeholder {
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+}
+
+
+.inv-stock-search {
+    max-width: 250px
+}
+
+
+.inv-part-image-compact {
+    width: 25px;
+    height: 25px
+}

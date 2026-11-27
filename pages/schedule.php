@@ -1,0 +1,76 @@
+<?php
+if (!defined('BASE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+// Renders the schedule page; access is checked by the index router (roles permitted to access the schedule).
+switch ($page_view) {
+    case 'schedule':
+        [$scope, $params] = branch_scope('a.branch_id');
+        $stmt = $pdo->prepare("SELECT a.*,c.name customer,m.plate_no,m.make,m.model,u.name mechanic,b.name branch FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN motorcycles m ON m.id=a.motorcycle_id LEFT JOIN users u ON u.id=a.mechanic_id JOIN branches b ON b.id=a.branch_id WHERE 1=1{$scope} ORDER BY a.scheduled_at LIMIT 150");
+        $stmt->execute($params);
+        $appointments = $stmt->fetchAll();
+        page_heading('Mechanic schedule', 'Review upcoming appointments and update their status.', can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appointmentModal">＋ New appointment</button>' : '');
+    ?>
+        <section class="card">
+            <div class="card-header">Appointments</div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date &amp; time</th>
+                            <th>Customer</th>
+                            <th>Motorcycle</th>
+                            <th>Branch</th>
+                            <th>Mechanic</th>
+                            <th>Notes</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($appointments as $a): ?><tr>
+                                <td><?= e(date('M j, Y g:i A', strtotime($a['scheduled_at']))) ?></td>
+                                <td><?= e($a['customer']) ?></td>
+                                <td><?= e(trim(($a['plate_no'] ?: '') . ' ' . $a['make'] . ' ' . $a['model'])) ?></td>
+                                <td><?= e($a['branch']) ?></td>
+                                <td><?= e($a['mechanic'] ?? 'Unassigned') ?></td>
+                                <td><?= e($a['notes'] ?? '—') ?></td>
+                                <td><?= status_badge($a['status']) ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$appointments): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state"><b>No appointments scheduled</b>Create an appointment to add it to the mechanic calendar.</div>
+                                </td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (can_manage()): ?><div class="modal fade" id="appointmentModal">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                            <div class="modal-header">
+                                <h5>Schedule appointment</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_create"><input type="hidden" name="return_page" value="schedule">
+                                <?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch</label><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll() as $branch): ?><option value="<?= (int)$branch['id'] ?>"><?= e($branch['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
+                                <div class="col-12"><label class="form-label">Customer</label><select class="form-select" name="customer_id" required>
+                                        <option value="">Select</option><?php foreach ($pdo->query('SELECT id,name FROM customers ORDER BY name')->fetchAll() as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Motorcycle</label><select class="form-select" name="motorcycle_id" required><?php foreach ($pdo->query('SELECT m.id,m.plate_no,m.make,m.model,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY c.name')->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['customer'] . ' · ' . ($m['plate_no'] ?: 'No plate') . ' · ' . $m['make'] . ' ' . $m['model']) ?></option><?php endforeach; ?></select></div>
+                                <div class="col-12"><label class="form-label">Date and time</label><input class="form-control" type="datetime-local" name="scheduled_at" required></div>
+                                <div class="col-6"><label class="form-label">Mechanic</label><select class="form-select" name="mechanic_id">
+                                        <option value="">Any available</option><?php $mechStmt = $pdo->prepare("SELECT u.id,u.name FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='mechanic' AND u.is_active=1" . (!is_owner() ? ' AND u.branch_id=?' : ''));
+                                                                                $mechStmt->execute(is_owner() ? [] : [(int)$user['branch_id']]);
+                                                                                foreach ($mechStmt->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-6"><label class="form-label">Duration (min)</label><input class="form-control" type="number" name="duration_minutes" min="15" value="60"></div>
+                                <div class="col-12"><label class="form-label">Notes</label><input class="form-control" name="notes" maxlength="255"></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Save appointment</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div><?php endif; ?>
+    <?php break;
+}

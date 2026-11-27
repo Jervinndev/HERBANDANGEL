@@ -1,0 +1,102 @@
+<?php
+// Inventory mutations; manager permissions and branch scope are checked here and by the router.
+$modulePermissions = ['part_create' => 'inventory', 'stock_move' => 'inventory'];
+if (!isset($modulePermissions[$action])) {
+    http_response_code(400);
+    exit('Unknown action.');
+}
+require_module($modulePermissions[$action]);
+switch ($action) {
+        case 'part_create':
+            if (!can_manage()) throw new RuntimeException('Only managers may add inventory parts.');
+            $sku = strtoupper(post_string('sku', 60));
+            $barcode = post_string('barcode', 80, false);
+            $name = post_string('name', 160);
+            $category = post_string('category', 80);
+            $brand = post_string('brand', 80, false);
+            $imagePath = null;
+            $uploadedFile = null;
+            if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $file = $_FILES['image'];
+                if (($file['error'] ?? UPLOAD_ERR_ERROR) !== UPLOAD_ERR_OK) {
+                    throw new InvalidArgumentException('The part image could not be uploaded.');
+                }
+                if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+                    throw new InvalidArgumentException('The part image is invalid.');
+                }
+                if (($file['size'] ?? 0) > 3 * 1024 * 1024) {
+                    throw new InvalidArgumentException('The part image must be 3 MB or smaller.');
+                }
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mimeType = $finfo->file($file['tmp_name']);
+                $extensions = [
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                    'image/webp' => 'webp',
+                ];
+                if (!isset($extensions[$mimeType])) {
+                    throw new InvalidArgumentException('Only JPG, PNG, and WebP images are allowed.');
+                }
+                $uploadDirectory = BASE_PATH . '/uploads/parts';
+                if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+                    throw new RuntimeException('The upload directory could not be created.');
+                }
+                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
+                $uploadedFile = $uploadDirectory . '/' . $filename;
+                if (!move_uploaded_file($file['tmp_name'], $uploadedFile)) {
+                    throw new RuntimeException('The part image could not be saved.');
+                }
+                $imagePath = 'uploads/parts/' . $filename;
+            }
+            $unitCost = post_amount('unit_cost');
+            $price = post_amount('selling_price');
+            $reorder = post_int('reorder_level', 0);
+            if (is_owner()) {
+                $selectedBranch=require_branch_match(post_int('branch_id',1));
+            } else {
+                $selectedBranch=(int)$user['branch_id'];
+            }
+            $supplierId=filter_var($_POST['supplier_id']??null,FILTER_VALIDATE_INT)?:null;
+            if($supplierId){$supplierCheck=$pdo->prepare('SELECT id FROM suppliers WHERE id=? AND is_active=1');$supplierCheck->execute([$supplierId]);if(!$supplierCheck->fetchColumn())throw new InvalidArgumentException('Choose an active supplier.');}
+            $branchCheck=$pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');$branchCheck->execute([$selectedBranch]);
+            if(!$branchCheck->fetchColumn())throw new InvalidArgumentException('Choose an active branch.');
+            $pdo->beginTransaction();
+            $stmt=$pdo->prepare('INSERT INTO parts (sku,barcode,name,category,brand,image_path,supplier_id,unit_cost,selling_price,reorder_level) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            $stmt->execute([$sku,$barcode !== '' ? $barcode : null,$name,$category,$brand !== '' ? $brand : null,$imagePath,$supplierId,$unitCost,$price,$reorder]);
+            $partId=(int)$pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO branch_inventory (branch_id,part_id,quantity) SELECT id,?,0 FROM branches WHERE is_active=1')->execute([$partId]);
+            $pdo->commit();
+            log_activity($pdo, 'part_created', 'part', (string)$partId, $sku);
+            flash('success', 'Part added to the inventory catalog.');
+            break;
+        case 'stock_move':
+            if (!can_manage()) throw new RuntimeException('Only managers may record stock movements.');
+            $branch = require_branch_match(post_int('branch_id', 1));
+            $branchCheck = $pdo->prepare('SELECT id FROM branches WHERE id=? AND is_active=1');
+            $branchCheck->execute([$branch]);
+            if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
+            $part = post_int('part_id', 1);
+            $quantity = post_int('quantity', 1);
+            $type = (string)($_POST['movement_type'] ?? '');
+            if (!in_array($type, ['IN', 'OUT'], true)) throw new InvalidArgumentException('Choose stock in or stock out.');
+            $unitCost = $type === 'IN' ? post_amount('unit_cost') : 0.0;
+            $notes = post_string('notes', 255, false);
+            $pdo->beginTransaction();
+            ensure_inventory_row($pdo, $branch, $part);
+            if ($type === 'IN') {
+                $movementCost = $unitCost;
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity+? WHERE branch_id=? AND part_id=?')->execute([$quantity, $branch, $part]);
+                $pdo->prepare('INSERT INTO inventory_batches (branch_id,part_id,quantity_remaining,unit_cost) VALUES (?,?,?,?)')->execute([$branch, $part, $quantity, $unitCost]);
+                $movement = 'IN';
+            } else {
+                $movementCost = consume_fifo($pdo, $branch, $part, $quantity);
+                $pdo->prepare('UPDATE branch_inventory SET quantity=quantity-? WHERE branch_id=? AND part_id=?')->execute([$quantity,$branch,$part]);
+                $movement='OUT';
+            }
+            $pdo->prepare('INSERT INTO stock_movements (branch_id,part_id,user_id,movement_type,quantity,unit_cost,notes) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$branch, $part, $user['id'], $movement, $quantity, $movementCost, $notes ?: null]);
+            $pdo->commit();
+            log_activity($pdo, 'stock_' . $type, 'part', (string)$part, "{$quantity} units; {$notes}");
+            flash('success', 'Stock movement recorded.');
+            break;
+}

@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+if (!current_user()) {
+    redirect('login.php');
+}
+
+$modules = ['dashboard', 'inventory', 'transfers', 'pos', 'sales', 'customers', 'jobs', 'services', 'schedule', 'reports', 'users', 'branches', 'activity', 'permissions', 'help'];
+$page = (string)($_GET['page'] ?? 'dashboard');
+if (!in_array($page, $modules, true)) {
+    $page = 'dashboard';
+}
+require_module($page);
+$titles = [
+    'dashboard' => 'Dashboard',
+    'inventory' => 'Inventory',
+    'transfers' => 'Stock transfers',
+    'pos' => 'Point of sale',
+    'sales' => 'Sales history',
+    'customers' => 'Customers',
+    'jobs' => 'Job orders',
+    'services' => 'Service list',
+    'schedule' => 'Mechanic schedule',
+    'reports' => 'Reports',
+    'users' => 'User management',
+    'branches' => 'Branches',
+    'activity' => 'Activity log',
+    'permissions' => 'Role permissions',
+    'help' => 'Help & FAQ',
+];
+$title = $titles[$page];
+$flash = take_flash();
+require __DIR__ . '/includes/header.php';
+require __DIR__ . '/includes/pages.php';
+require __DIR__ . '/includes/footer.php';

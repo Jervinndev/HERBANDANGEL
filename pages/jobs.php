@@ -1,0 +1,207 @@
+<?php
+if (!defined('BASE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+// Renders the jobs page; access is checked by the index router (roles permitted to access jobs and services).
+switch ($page_view) {
+    case 'jobs':
+        [$scope, $params] = branch_scope('j.branch_id');
+        if (($user['role_key'] ?? '') === 'mechanic') {
+            $scope .= ' AND j.mechanic_id=?';
+            $params[] = (int)$user['id'];
+        }
+        $customerFilter = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
+        $motorcycleFilter = filter_input(INPUT_GET, 'motorcycle_id', FILTER_VALIDATE_INT);
+        if ($customerFilter) {
+            $scope .= ' AND j.customer_id=?';
+            $params[] = $customerFilter;
+        }
+        if ($motorcycleFilter) {
+            $scope .= ' AND j.motorcycle_id=?';
+            $params[] = $motorcycleFilter;
+        }
+        $stmt = $pdo->prepare("SELECT j.*,c.name customer,c.phone,m.plate_no,m.make,m.model,u.name mechanic,b.name branch,
+      (SELECT GROUP_CONCAT(CONCAT(p.name,' × ',jp.quantity) ORDER BY p.name SEPARATOR ', ') FROM job_order_parts jp JOIN parts p ON p.id=jp.part_id WHERE jp.job_order_id=j.id) used_parts
+      FROM job_orders j JOIN customers c ON c.id=j.customer_id JOIN motorcycles m ON m.id=j.motorcycle_id LEFT JOIN users u ON u.id=j.mechanic_id JOIN branches b ON b.id=j.branch_id WHERE 1=1{$scope} ORDER BY j.created_at DESC LIMIT 150");
+        $stmt->execute($params);
+        $jobs = $stmt->fetchAll();
+        page_heading(
+            'Job orders',
+            'Create repair work orders, assign mechanics, and track customer service and warranty history.',
+            can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#jobModal">＋ New job order</button>' : ''
+        );
+    ?>
+        <section class="card">
+            <div class="card-header">Repair queue</div>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Job</th>
+                            <th>Customer / motorcycle</th>
+                            <th>Branch</th>
+                            <th>Mechanic</th>
+                            <th>Work / parts</th>
+                            <th>Estimate</th>
+                            <th>Status / update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($jobs as $job): ?><tr>
+                                <td>#<?= (int)$job['id'] ?><small class="d-block text-muted"><?= e(date('M j', strtotime($job['created_at']))) ?></small></td>
+                                <td><?= e($job['customer']) ?><small class="d-block text-muted"><?= e(trim(($job['plate_no'] ?? '') . ' ' . $job['make'] . ' ' . $job['model'])) ?></small></td>
+                                <td><?= e($job['branch']) ?></td>
+                                <td><?= e($job['mechanic'] ?? 'Unassigned') ?></td>
+                                <td><?= e($job['complaint'] ?: '—') ?><?php if ($job['used_parts']): ?><small class="d-block text-muted">Parts: <?= e($job['used_parts']) ?></small><?php endif; ?><?php if ($job['warranty_until']): ?><small class="d-block text-muted">Warranty to <?= e($job['warranty_until']) ?></small><?php endif; ?></td>
+                                <td><?= money((float)$job['labor_total'] + (float)$job['parts_total']) ?><small class="d-block text-muted">Labor <?= money($job['labor_total']) ?> · Parts <?= money($job['parts_total']) ?></small></td>
+                                <td><?= status_badge($job['status']) ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="job_status"><input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>"><input type="hidden" name="return_page" value="jobs"><select class="form-select form-select-sm" name="status"><?php foreach (['Pending', 'In Progress', 'Completed', 'Released'] as $s): ?><option <?= $job['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$jobs): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state"><b>No job orders</b>New service jobs and mechanic tasks will appear here.</div>
+                                </td>
+                            </tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <?php if (can_manage()):
+            $customers = $pdo->query('SELECT id,name FROM customers ORDER BY name')->fetchAll();
+            $servicesQuery = 'SELECT id,name,price,warranty_days,branch_id FROM services WHERE is_active=1';
+            if (!is_owner()) $servicesQuery .= ' AND (branch_id IS NULL OR branch_id=' . (int)$user['branch_id'] . ')';
+            $servicesQuery .= ' ORDER BY name';
+            $serviceOptions = $pdo->query($servicesQuery)->fetchAll();
+            $mechanicsQuery = "SELECT u.id,u.name,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE r.role_key='mechanic' AND u.is_active=1";
+            if (!is_owner()) $mechanicsQuery .= ' AND u.branch_id=' . (int)$user['branch_id'];
+            $mechanics = $pdo->query($mechanicsQuery)->fetchAll();
+            $parts = $pdo->query('SELECT id,name,sku,selling_price FROM parts WHERE is_active=1 ORDER BY name')->fetchAll();
+        ?>
+            <div class="modal fade" id="jobModal">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                            <div class="modal-header">
+                                <h5>New job order</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="job_create"><input type="hidden" name="return_page" value="jobs">
+                                <?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch</label><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll() as $branch): ?><option value="<?= (int)$branch['id'] ?>"><?= e($branch['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
+                                <div class="col-12"><label class="form-label">Customer</label><select class="form-select" name="customer_id" required>
+                                        <option value="">Select customer</option><?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Motorcycle</label><select class="form-select" name="motorcycle_id" required>
+                                        <option value="">Select motorcycle</option><?php foreach ($pdo->query('SELECT m.id,m.plate_no,m.make,m.model,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY c.name')->fetchAll() as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['customer'] . ' · ' . ($m['plate_no'] ?: 'No plate') . ' · ' . $m['make'] . ' ' . $m['model']) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Service / labor</label><select class="form-select" name="service_id">
+                                        <option value="">Custom labor (enter price)</option><?php foreach ($serviceOptions as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?> · <?= money($s['price']) ?><?= is_owner() && $s['branch_id'] ? ' · Branch #' . (int)$s['branch_id'] : '' ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-6"><label class="form-label">Custom labor price</label><input class="form-control" type="number" min="0" step=".01" name="labor_total" value="0"></div>
+                                <div class="col-6"><label class="form-label">Assign mechanic</label><select class="form-select" name="mechanic_id">
+                                        <option value="">Unassigned</option><?php foreach ($mechanics as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['name'] . (is_owner() ? ' · ' . $m['branch_name'] : '')) ?></option><?php endforeach; ?>
+                                    </select></div>
+                                <div class="col-12"><label class="form-label">Parts used (deducted from branch stock)</label>
+                                    <div data-job-parts>
+                                        <div class="job-part-row"><select class="form-select" name="job_part_id[]">
+                                                <option value="">No part used</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name'] . ' · ' . $part['sku'] . ' · ' . money($part['selling_price'])) ?></option><?php endforeach; ?>
+                                            </select><input class="form-control" type="number" name="job_part_quantity[]" min="1" value="1" aria-label="Part quantity"><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                    </div><template data-job-part-template>
+                                        <div class="job-part-row"><select class="form-select" name="job_part_id[]">
+                                                <option value="">No part used</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name'] . ' · ' . $part['sku'] . ' · ' . money($part['selling_price'])) ?></option><?php endforeach; ?>
+                                            </select><input class="form-control" type="number" name="job_part_quantity[]" min="1" value="1" aria-label="Part quantity"><button class="btn btn-outline-danger" type="button" data-remove-row>×</button></div>
+                                    </template><button class="btn btn-sm btn-outline-primary mt-1" type="button" data-add-job-part>＋ Add part</button>
+                                </div>
+                                <div class="col-12"><label class="form-label">Customer complaint / work requested</label><textarea class="form-control" name="complaint" rows="2" maxlength="2000"></textarea></div>
+                                <div class="col-12"><label class="form-label">Scheduled at (optional)</label><input class="form-control" type="datetime-local" name="scheduled_at"></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Create job</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+    <?php break;
+    case 'services':
+        if (is_owner()) $services = $pdo->query('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id ORDER BY s.name')->fetchAll();
+        else {
+            $stmt = $pdo->prepare('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id WHERE s.branch_id IS NULL OR s.branch_id=? ORDER BY s.name');
+            $stmt->execute([(int)$user['branch_id']]);
+            $services = $stmt->fetchAll();
+        }
+        page_heading('Service list & pricing', 'Maintain the labor catalog, estimated durations, and warranty coverage.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#serviceModal">＋ Add service</button>');
+    ?>
+        <section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Service</th>
+                            <th>Branch</th>
+                            <th>Description</th>
+                            <th>Price</th>
+                            <th>Est. time</th>
+                            <th>Warranty</th>
+                            <th>State / actions</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($services as $s): ?><tr>
+                                <td class="fw-semibold"><?= e($s['name']) ?></td>
+                                <td><?= e($s['branch'] ?? 'All branches') ?></td>
+                                <td><?= e($s['description'] ?? '—') ?></td>
+                                <td><?= money($s['price']) ?></td>
+                                <td><?= (int)$s['estimated_minutes'] ?> min</td>
+                                <td><?= (int)$s['warranty_days'] ?> days</td>
+                                <td><?= (int)$s['is_active'] ? 'Active' : 'Inactive' ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editService<?= (int)$s['id'] ?>">Edit</button>
+                                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-inline ms-1"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_toggle"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="jobs"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form><?php else: ?><span class="mini-muted ms-1">Shared</span><?php endif; ?>
+                                </td>
+                            </tr><?php endforeach;
+                                if (!$services): ?><tr>
+                                <td colspan="7">
+                                    <div class="empty-state">No services configured.</div>
+                                </td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach ($services as $s): ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><div class="modal fade" id="editService<?= (int)$s['id'] ?>">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                            <div class="modal-header">
+                                <h5>Edit service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_update"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="jobs">
+                                <div class="col-12"><label class="form-label">Name</label><input class="form-control" name="name" value="<?= e($s['name']) ?>" maxlength="140" required></div>
+                                <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"><?= e($s['description'] ?? '') ?></textarea></div>
+                                <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" value="<?= e($s['price']) ?>" min="0" step=".01" required></div>
+                                <div class="col-4"><label class="form-label">Minutes</label><input class="form-control" type="number" name="estimated_minutes" value="<?= (int)$s['estimated_minutes'] ?>" min="1" required></div>
+                                <div class="col-4"><label class="form-label">Warranty days</label><input class="form-control" type="number" name="warranty_days" value="<?= (int)$s['warranty_days'] ?>" min="0" required></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Save changes</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div><?php endif; ?><?php endforeach; ?>
+        <div class="modal fade" id="serviceModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                        <div class="modal-header">
+                            <h5>Add service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_create"><input type="hidden" name="return_page" value="jobs">
+                            <div class="col-12"><label class="form-label">Service name</label><input class="form-control" name="name" required maxlength="140"></div>
+                            <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+                            <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" min="0" step=".01" required></div>
+                            <div class="col-4"><label class="form-label">Minutes</label><input class="form-control" type="number" name="estimated_minutes" min="1" value="30"></div>
+                            <div class="col-4"><label class="form-label">Warranty days</label><input class="form-control" type="number" name="warranty_days" min="0" value="0"></div><?php if (is_owner()): ?><div class="col-12"><label class="form-label">Branch (optional)</label><select class="form-select" name="branch_id">
+                                        <option value="">All branches</option><?php foreach ($pdo->query('SELECT id,name FROM branches')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?>
+                                    </select></div><?php endif; ?>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-primary">Save service</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+}

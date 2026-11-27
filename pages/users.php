@@ -1,0 +1,188 @@
+<?php
+if (!defined('BASE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+// Renders the users page; access is checked by the index router (roles permitted to access each included admin page).
+switch ($page_view) {
+    case 'users':
+        if (is_owner())         $users = $pdo->query('SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id ORDER BY u.name')->fetchAll();
+        else {
+            $stmt = $pdo->prepare("SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE u.branch_id=? AND r.role_key IN ('cashier','mechanic') ORDER BY u.name");
+            $stmt->execute([(int)$user['branch_id']]);
+            $users = $stmt->fetchAll();
+        }
+        page_heading('User management', 'Create staff accounts for permitted branches, assign roles, and deactivate accounts when access should end.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal">＋ Add user</button>');
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Branch</th>
+                            <th>Role</th>
+                            <th>Last sign in</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($users as $u): ?><tr>
+                                <td><?= e($u['name']) ?></td>
+                                <td><?= e($u['email']) ?></td>
+                                <td><?= e($u['branch_name'] ?? 'All branches') ?></td>
+                                <td><?= e($u['role_name']) ?></td>
+                                <td><?= e($u['last_login_at'] ? date('M j, Y g:i A', strtotime($u['last_login_at'])) : 'Never') ?></td>
+                                <td><?= (int)$u['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><?php if (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true)): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editUser<?= (int)$u['id'] ?>">Edit</button><?php endif; ?><?php if ((int)$u['id'] !== (int)$user['id'] && (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true))): ?><form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form><?php endif; ?></td>
+                            </tr><?php endforeach; ?>                            </tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach($users as $u): ?><div class="modal fade" id="editUser<?= (int)$u['id'] ?>"><div class="modal-dialog"><div class="modal-content"><form method="post" action="<?= e(BASE_URL) ?>/actions.php"><div class="modal-header"><h5>Edit user account</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_update"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><label class="form-label">Name</label><input class="form-control mb-2" name="name" value="<?= e($u['name']) ?>" maxlength="120" required><label class="form-label">Email</label><input class="form-control" type="email" name="email" value="<?= e($u['email']) ?>" maxlength="190" required></div><div class="modal-footer"><button class="btn btn-primary">Save changes</button></div></form></div></div></div><?php endforeach; ?>
+        <div class="modal fade" id="userModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                        <div class="modal-header">
+                            <h5>Create staff user</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_create"><input type="hidden" name="return_page" value="users">
+                            <div class="col-12"><label class="form-label">Name</label><input class="form-control" name="name" maxlength="120" required></div>
+                            <div class="col-12"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="190" required></div>
+                            <div class="col-12"><label class="form-label">Temporary password (10+ characters)</label><input class="form-control" type="password" name="password" minlength="10" required></div>
+                            <div class="col-6"><label class="form-label">Role</label><select class="form-select" name="role_id" required><?php foreach ($pdo->query('SELECT id,name FROM roles' . (!is_owner() ? ' WHERE role_key IN ("cashier","mechanic")' : '') . ' ORDER BY id')->fetchAll() as $r): ?><option value="<?= (int)$r['id'] ?>"><?= e($r['name']) ?></option><?php endforeach; ?></select></div>
+                            <div class="col-6"><label class="form-label">Branch</label><?php if (is_owner()): ?><select class="form-select" name="branch_id">
+                                        <option value="">All branches (owner only)</option><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?>
+                                    </select><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><input class="form-control" value="<?= e($user['branch_name']) ?>" disabled><?php endif; ?></div>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-primary">Create account</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+    case 'branches':
+        $branches = $pdo->query('SELECT b.*,COUNT(DISTINCT u.id) staff_count FROM branches b LEFT JOIN users u ON u.branch_id=b.id GROUP BY b.id ORDER BY b.name')->fetchAll();
+        page_heading('Branch management', 'Maintain locations and branch access for the centralized inventory workspace.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#branchModal">＋ Add branch</button>');
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Branch</th>
+                            <th>Code</th>
+                            <th>Address</th>
+                            <th>Phone</th>
+                            <th>Staff</th>
+                            <th>Status / actions</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($branches as $b): ?><tr>
+                                <td class="fw-semibold"><?= e($b['name']) ?></td>
+                                <td><?= e($b['code']) ?></td>
+                                <td><?= e($b['address']) ?></td>
+                                <td><?= e($b['phone'] ?? '—') ?></td>
+                                <td><?= (int)$b['staff_count'] ?></td>
+                                <td><?= (int)$b['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editBranch<?= (int)$b['id'] ?>">Edit</button><form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form>
+                                </td>
+                            </tr><?php endforeach; ?></tbody>
+                </table>
+            </div>
+        </section>
+        <?php foreach($branches as $b): ?><div class="modal fade" id="editBranch<?= (int)$b['id'] ?>"><div class="modal-dialog"><div class="modal-content"><form method="post" action="<?= e(BASE_URL) ?>/actions.php"><div class="modal-header"><h5>Edit branch</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_update"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><label class="form-label">Name</label><input class="form-control mb-2" name="name" value="<?= e($b['name']) ?>" maxlength="120" required><label class="form-label">Code</label><input class="form-control mb-2" name="code" value="<?= e($b['code']) ?>" maxlength="20" required><label class="form-label">Address</label><input class="form-control mb-2" name="address" value="<?= e($b['address']) ?>" maxlength="255" required><label class="form-label">Phone</label><input class="form-control" name="phone" value="<?= e($b['phone']??'') ?>" maxlength="40"></div><div class="modal-footer"><button class="btn btn-primary">Save changes</button></div></form></div></div></div><?php endforeach; ?>
+        <div class="modal fade" id="branchModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                        <div class="modal-header">
+                            <h5>Add branch</h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_create"><input type="hidden" name="return_page" value="branches"><label class="form-label">Branch name</label><input class="form-control mb-2" name="name" maxlength="120" required><label class="form-label">Branch code</label><input class="form-control mb-2" name="code" maxlength="20" required><label class="form-label">Address</label><input class="form-control mb-2" name="address" maxlength="255" required><label class="form-label">Phone</label><input class="form-control" name="phone" maxlength="40"></div>
+                        <div class="modal-footer"><button class="btn btn-primary">Save branch</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php break;
+    case 'activity':
+        [$scope, $params] = branch_scope('al.branch_id');
+        $stmt = $pdo->prepare("SELECT al.*,u.name user_name,b.name branch_name FROM activity_logs al LEFT JOIN users u ON u.id=al.user_id LEFT JOIN branches b ON b.id=al.branch_id WHERE 1=1{$scope} ORDER BY al.created_at DESC LIMIT 250");
+        $stmt->execute($params);
+        $logs = $stmt->fetchAll();
+        page_heading('Activity log', 'A traceable record of sign-ins, sales, inventory updates, and administrative actions.');
+        branch_filter($pdo);
+    ?><section class="card">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date / time</th>
+                            <th>User</th>
+                            <th>Branch</th>
+                            <th>Action</th>
+                            <th>Record</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php foreach ($logs as $log): ?><tr>
+                                <td><?= e(date('M j, Y g:i A', strtotime($log['created_at']))) ?></td>
+                                <td><?= e($log['user_name'] ?? 'System') ?></td>
+                                <td><?= e($log['branch_name'] ?? '—') ?></td>
+                                <td><?= e($log['action']) ?></td>
+                                <td><?= e(trim(($log['entity_type'] ?? '') . ' ' . ($log['entity_id'] ?? ''))) ?></td>
+                                <td><?= e($log['details'] ?? '—') ?></td>
+                            </tr><?php endforeach;
+                                if (!$logs): ?><tr>
+                                <td colspan="6" class="text-center text-muted py-4">No activity recorded yet.</td>
+                            </tr><?php endif; ?></tbody>
+                </table>
+            </div>
+        </section><?php break;
+                case 'permissions':
+                    $roleRows = $pdo->query("SELECT id,role_key,name FROM roles WHERE role_key IN ('admin','cashier','mechanic') ORDER BY id")->fetchAll();
+                    $permissionRows = $pdo->query('SELECT role_id,module_key,can_access FROM role_permissions')->fetchAll();
+                    $permissionMap = [];
+                    foreach ($permissionRows as $permissionRow) {
+                        $permissionMap[(int)$permissionRow['role_id']][$permissionRow['module_key']] = (bool)$permissionRow['can_access'];
+                    }
+                    $permissionModules = [
+                        'inventory' => 'Inventory',
+                        'transfers' => 'Stock transfers',
+                        'pos' => 'Point of sale',
+                        'sales' => 'Sales history',
+                        'customers' => 'Customers & credit',
+                        'jobs' => 'Job orders',
+                        'services' => 'Service list',
+                        'schedule' => 'Mechanic schedule',
+                        'reports' => 'Reports',
+                        'users' => 'User management',
+                        'activity' => 'Activity log',
+                        'help' => 'Help & FAQ',
+                    ];
+                    page_heading('Role permissions', 'Choose which application modules Admin, Cashier, and Mechanic accounts can open. Super Admin access is always unrestricted.');
+                    ?>
+        <section class="card">
+            <div class="card-header">Module access by role</div>
+            <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="permissions_save"><input type="hidden" name="return_page" value="users">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Module</th><?php foreach ($roleRows as $roleRow): ?><th><?= e($roleRow['name']) ?></th><?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($permissionModules as $moduleKey => $moduleName): ?><tr>
+                                    <td class="fw-semibold"><?= e($moduleName) ?></td>
+                                    <?php foreach ($roleRows as $roleRow): ?><td><input class="form-check-input" type="checkbox" name="permissions[<?= (int)$roleRow['id'] ?>][<?= e($moduleKey) ?>]" value="1" <?= !empty($permissionMap[(int)$roleRow['id']][$moduleKey]) ? 'checked' : '' ?> aria-label="<?= e($roleRow['name'] . ' access to ' . $moduleName) ?>"></td><?php endforeach; ?>
+                                </tr><?php endforeach; ?>
+                            <tr>
+                                <td class="fw-semibold">Dashboard</td>
+                                <?php foreach ($roleRows as $roleRow): ?><td><?= !empty($permissionMap[(int)$roleRow['id']]['dashboard']) ? '<span class="badge badge-soft-green">Always available</span>' : '<span class="badge badge-soft-red">Disabled</span>' ?></td><?php endforeach; ?>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body d-flex justify-content-between align-items-center"><span class="mini-muted">Branch scope and privileged actions remain enforced on the server.</span><button class="btn btn-primary">Save permissions</button></div>
+            </form>
+        </section><?php break;
+}

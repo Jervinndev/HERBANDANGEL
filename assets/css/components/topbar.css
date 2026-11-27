@@ -1,0 +1,15 @@
+.topbar {
+    height: 76px;
+    background: #fff;
+    border-bottom: 1px solid var(--border)
+}
+
+
+.topbar-right {
+    color: #4B5563
+}
+
+
+.topbar-right form {
+    margin: 0
+}
