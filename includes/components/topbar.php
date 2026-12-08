@@ -33,9 +33,5 @@ if (is_owner()) {
         <span class="status-dot" aria-hidden="true"></span>
         <span class="topbar-user"><?= e($user['name']) ?></span>
         <span class="badge rounded-pill text-bg-success"><?= e($user['role_name'] ?? ucfirst(str_replace('_', ' ', $roleKey))) ?></span>
-        <form method="post" action="<?= e(BASE_URL) ?>/logout.php">
-            <?= csrf_field() ?>
-            <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="ms-1">Logout</span></button>
-        </form>
     </div>
 </header>

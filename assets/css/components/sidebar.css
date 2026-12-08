@@ -1,8 +1,8 @@
 .sidebar,
 .sidebar.offcanvas-lg {
-    background: #fff;
-    color: #4B5563;
-    border-right: 1px solid #E5E7EB
+    background: #14532D !important;
+    color: #DCFCE7;
+    border-right: 1px solid #e5e7eb8c
 }
 
 
@@ -16,9 +16,9 @@
     position: sticky;
     top: 0;
     height: 100vh;
-    z-index: 10
+    z-index: 10;
+    transition: width .2s ease, flex-basis .2s ease
 }
-
 
 .sidebar-heading .brand-lockup {
     flex: 1;
@@ -32,7 +32,7 @@
     align-items: center;
     gap: 20px;
     padding: 0 10px 24px;
-    color: #4B5563;
+    color: #fff;
     text-decoration: none
 }
 
@@ -46,7 +46,7 @@
 
 .brand-lockup small {
     display: block;
-    color: #6B7280;
+    color: #fff;
     font-size: 11px;
     margin-top: 2px
 }
@@ -70,6 +70,26 @@
 }
 
 
+.sidebar-collapse-toggle {
+    display: none;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #ffffff3d;
+    border-radius: 8px;
+    background: transparent;
+    color: #DCFCE7;
+}
+
+
+.sidebar-collapse-toggle:hover {
+    background: #ffffff1a;
+    color: #fff;
+}
+
+
 .sidebar .brand-mark img {
     width: 48px;
     height: 48px;
@@ -79,7 +99,7 @@
 
 
 .sidebar-label {
-    color: #6B7280;
+    color: #fff;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1.2px;
@@ -103,7 +123,7 @@
 
 
 .sidebar .nav-link {
-    color: #4B5563;
+    color: #fff;
     text-decoration: none;
     display: flex;
     align-items: center;
@@ -125,7 +145,6 @@
 .sidebar .nav-link.active {
     background: #16A34A;
     color: #fff;
-    box-shadow: 0 4px 10px #0e3c2670
 }
 
 
@@ -146,7 +165,7 @@
     align-items: center;
     gap: 10px;
     padding: 14px 10px;
-    border-top: 1px solid #E5E7EB
+    border-top: 1px solid #e5e7eb32
 }
 
 
@@ -183,7 +202,7 @@
 
 
 .user-meta small {
-    color: #6B7280;
+    color: #fff;
     font-size: 10px;
     margin-top: 3px
 }
@@ -195,7 +214,7 @@
 
 
 .sidebar-foot {
-    color: #6B7280;
+    color: #fff;
     padding: 13px 10px 0;
     font-size: 10px
 }
@@ -210,22 +229,7 @@
 
     .sidebar.sidebar-open {
         left: 0;
-        box-shadow: 12px 0 30px #0002
-    }
-}
-
-
-@media (min-width: 720px) {
-    .app-shell>.sidebar.offcanvas-lg {
-        display: flex !important;
-        position: sticky !important;
-        top: 0;
-        left: auto;
-        width: 320px !important;
-        height: 100vh !important;
-        flex: 0 0 320px !important;
-        visibility: visible !important;
-        transform: none !important
+        box-shadow: none
     }
 }
 
@@ -238,6 +242,10 @@
 
 
 @media (max-width: 991.98px) {
+    .sidebar-collapse-toggle {
+        display: none !important;
+    }
+
     .sidebar.offcanvas-lg {
         position: fixed;
         inset: 0 auto 0 0;
@@ -261,5 +269,69 @@
 
     .sidebar.offcanvas-lg.showing {
         transform: translateX(0)
+    }
+}
+
+
+@media (min-width: 992px) {
+    .sidebar-collapse-toggle {
+        display: grid;
+    }
+
+    .app-shell.sidebar-collapsed>.sidebar.offcanvas-lg {
+        width: 88px !important;
+        flex: 0 0 88px !important;
+        padding: 20px 10px 14px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-heading .brand-lockup {
+        flex: 0 0 38px;
+        justify-content: center;
+        gap: 0;
+        padding: 0;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-heading .brand-copy,
+    .app-shell.sidebar-collapsed .sidebar-label,
+    .app-shell.sidebar-collapsed .nav-label,
+    .app-shell.sidebar-collapsed .user-meta,
+    .app-shell.sidebar-collapsed .sidebar-foot {
+        display: none !important;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-heading {
+        justify-content: center !important;
+        gap: 4px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-heading .brand-mark {
+        width: 38px;
+        height: 38px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-heading .brand-mark img {
+        width: 36px;
+        height: 36px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar-collapse-toggle {
+        width: 26px;
+        height: 26px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar .nav-link {
+        justify-content: center;
+        gap: 0;
+        padding: 11px 8px;
+    }
+
+    .app-shell.sidebar-collapsed .sidebar .nav-icon {
+        font-size: 18px;
+    }
+
+    .app-shell.sidebar-collapsed .side-user {
+        justify-content: center;
+        padding-right: 0;
+        padding-left: 0;
     }
 }

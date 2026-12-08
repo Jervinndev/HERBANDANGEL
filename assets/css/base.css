@@ -13,16 +13,22 @@
     --amber: #F59E0B;
     --red: #DC2626;
     --blue: #0EA5E9;
-    --shadow: 0 6px 24px rgba(20, 83, 45, .07);
+    --shadow: none;
     --white: #fff;
     --soft-border: #eef0ef;
     --soft-surface: #F8FAF9;
-    --shadow-hover: 0 10px 28px rgba(20, 83, 45, .11);
+    --shadow-hover: none;
+    --bs-box-shadow: none;
+    --bs-box-shadow-sm: none;
+    --bs-box-shadow-lg: none;
+    --bs-modal-box-shadow: none;
+    --bs-dropdown-box-shadow: none;
 }
 
 
 * {
-    box-sizing: border-box
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
 
@@ -167,6 +173,13 @@ body {
 }
 
 
+.modal-dialog {
+    display: flex;
+    align-items: center;
+    min-height: calc(100% - var(--bs-modal-margin) * 2);
+}
+
+
 .btn {
     border-radius: 7px;
     font-size: 12px;
@@ -218,7 +231,9 @@ body {
 .form-control:focus,
 .form-select:focus {
     border-color: #73C48B;
-    box-shadow: 0 0 0 .2rem #16a34a1c
+    outline: 2px solid #16a34a1c;
+    outline-offset: 1px;
+    box-shadow: none
 }
 
 
@@ -304,11 +319,37 @@ body {
 
 
 .table-actions {
+    min-width: 150px;
     white-space: nowrap
 }
 
 
- .eyebrow {
+.table-actions form {
+    margin: 0;
+}
+
+
+.table-actions select.form-select {
+    width: auto;
+    min-width: 120px;
+    flex: 1 1 120px;
+}
+
+
+.transfer-actions {
+    min-width: 280px;
+    white-space: normal;
+}
+
+
+.transfer-review-note {
+    width: 140px;
+    min-width: 120px;
+    flex: 1 1 120px;
+}
+
+
+.eyebrow {
     font-size: 10px;
     color: var(--green);
     font-weight: 700;

@@ -1,5 +1,3 @@
-
-
 .pos-product-list {
     max-height: 490px;
     overflow: auto
@@ -106,7 +104,9 @@
 
 .pos-search:focus-within {
     border-color: var(--green);
-    box-shadow: 0 0 0 .2rem var(--light-green)
+    outline: 2px solid var(--light-green);
+    outline-offset: 1px;
+    box-shadow: none
 }
 
 
@@ -122,9 +122,9 @@
 
 .pos-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(310px, .9fr);
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 260px);
     align-items: start;
-    gap: 20px
+    gap: 15px
 }
 
 
@@ -139,7 +139,7 @@
 .pos-section-heading h2,
 .pos-orders-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 700
 }
 
@@ -176,7 +176,7 @@
     border-radius: 9px;
     background: var(--white);
     color: var(--ink);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     transition: background-color .15s, color .15s, border-color .15s
 }
@@ -221,7 +221,7 @@
 .pos-product-card:hover {
     transform: translateY(-2px);
     border-color: var(--light-green);
-    box-shadow: 0 10px 28px var(--shadow-hover)
+    box-shadow: none
 }
 
 
@@ -379,17 +379,18 @@
 .pos-orders-panel {
     --bs-offcanvas-width: 360px;
     border: 1px solid var(--border);
-    border-radius: 14px;
     background: var(--white);
-    box-shadow: var(--shadow)
+    position: fixed;
+    padding-right: 16px;
 }
 
 
 .pos-orders-content {
     display: flex;
-    height: 100%;
+    flex: 1 1 auto;
     min-height: 0;
-    flex-direction: column
+    flex-direction: column;
+    background-color: #ffff;
 }
 
 
@@ -398,40 +399,77 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    padding: 17px 18px;
+    padding: 11px 15px;
     border-bottom: 1px solid var(--border)
 }
 
 
-.pos-orders-body {
-    min-height: 0;
-    padding: 0 !important;
-    overflow-y: auto
+.pos-orders-header h2 {
+    font-size: 12px
 }
 
 
+.pos-orders-body {
+    display: flex;
+    justify-content: space-between;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 !important;
+    overflow-y: auto;
+    height: 100%;
+}
+
 .pos-orders-body form {
     display: flex;
+    flex: 1 1 auto;
     width: 100%;
-    min-height: 100%;
+    min-height: 0;
     flex-direction: column;
     align-items: stretch;
-    padding: 15px 17px 16px
+    padding: 12px 15px
+}
+
+
+.pos-orders-body .form-label {
+    margin-bottom: 4px;
+    font-size: 11px
+}
+
+
+.pos-orders-body .form-control,
+.pos-orders-body .form-select {
+    min-height: 34px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    font-size: 12px
 }
 
 
 .pos-customer-select {
     width: 100%;
     min-width: 0;
-    margin-bottom: 12px
+    margin-bottom: 9px
+}
+
+
+.pos-orders-top {
+    display: flex;
+    min-height: 0;
+    flex-direction: column
 }
 
 
 .pos-cart-list {
     display: grid;
-    max-height: 225px;
-    gap: 9px;
+    max-height: 240px;
+    gap: 6px;
     overflow-y: auto
+}
+
+
+.pos-cart-list.is-empty {
+    max-height: none;
+    overflow: visible
 }
 
 
@@ -441,30 +479,31 @@
     border-radius: 10px;
     color: var(--muted);
     font-size: 11px;
-    text-align: center
+    text-align: center;
+    overflow: visible
 }
 
 
 .pos-cart-item {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 25px;
+    grid-template-columns: 32px minmax(0, 1fr) 22px;
     align-items: center;
-    gap: 9px;
-    padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--white)
+    gap: 7px;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: #f8faf8
 }
 
 
 .pos-cart-image {
     display: grid;
-    width: 44px;
-    height: 44px;
+    width: 30px;
+    height: 36px;
     place-items: center;
     overflow: hidden;
-    border-radius: 8px;
-    background: var(--pale-green);
+    border-radius: 5px;
+    background: var(--white);
     color: var(--green)
 }
 
@@ -477,14 +516,16 @@
 
 
 .pos-cart-image i {
-    font-size: 19px
+    font-size: 16px
 }
 
 
 .pos-cart-details {
     display: grid;
     min-width: 0;
-    gap: 3px
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 6px
 }
 
 
@@ -498,7 +539,8 @@
 
 .pos-cart-unit-price {
     color: var(--muted);
-    font-size: 9px
+    font-size: 9px;
+    white-space: nowrap
 }
 
 
@@ -506,15 +548,17 @@
     display: inline-flex;
     width: max-content;
     align-items: center;
-    gap: 4px;
-    margin-top: 3px
+    grid-column: 2;
+    justify-self: end;
+    gap: 3px;
+    margin-top: 0
 }
 
 
 .pos-quantity-button {
     display: grid;
-    width: 23px;
-    height: 23px;
+    width: 21px;
+    height: 21px;
     place-items: center;
     padding: 0;
     border: 1px solid var(--border);
@@ -540,7 +584,7 @@
 
 
 .pos-quantity-input {
-    width: 34px;
+    width: 26px;
     padding: 2px;
     border: 1px solid var(--border);
     border-radius: 5px;
@@ -559,8 +603,8 @@
 
 .pos-remove-item {
     display: grid;
-    width: 25px;
-    height: 25px;
+    width: 22px;
+    height: 22px;
     place-items: center;
     padding: 0;
     border: 0;
@@ -578,9 +622,9 @@
 
 .pos-summary {
     display: grid;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 13px 0;
+    gap: 5px;
+    margin-top: 7px;
+    padding: 7px 0;
     border-top: 1px solid var(--border)
 }
 
@@ -607,17 +651,16 @@
 
 
 .pos-discount-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 6px
+    align-items: center;
+    gap: 10px
 }
 
 
 .pos-discount-input {
     display: flex;
-    width: 100%;
-    min-width: 0;
-    gap: 5px
+    width: 118px;
+    flex: 0 0 118px;
+    gap: 4px
 }
 
 
@@ -625,14 +668,14 @@
     flex: 1;
     width: 100%;
     min-width: 0;
-    padding: 6px 8px;
+    padding: 5px 7px;
     text-align: right
 }
 
 
 .pos-discount-input .form-select {
-    width: 58px;
-    padding: 6px 8px;
+    width: 44px;
+    padding: 5px 7px;
     background-position: right 5px center
 }
 
@@ -643,44 +686,69 @@
 
 
 .pos-summary-total {
-    margin-top: 2px;
-    padding-top: 10px;
+    margin-top: 0;
+    padding-top: 6px;
     border-top: 1px solid var(--border);
     color: var(--dark-green);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700
 }
 
 
 .pos-summary-total strong {
     color: var(--green);
-    font-size: 18px
+    font-size: 16px
 }
 
 
 .pos-payment-section {
-    margin-top: 5px
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border)
 }
 
 
 .pos-payment-section h3 {
-    margin: 0 0 10px;
-    font-size: 13px;
+    margin: 0;
+    font-size: 12px;
     font-weight: 700
 }
 
 
-.pos-payment-section > .form-control,
+.pos-payment-controls {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px
+}
+
+
+.pos-payment-amount {
+    flex: 0 1 124px;
+    min-width: 0
+}
+
+
+.pos-payment-amount .form-control,
 .pos-credit-fields .form-control {
     width: 100%;
     max-width: none
 }
 
 
+.pos-payment-amount .form-control {
+    text-align: right
+}
+
+
 .pos-payment-tabs {
     display: flex;
     gap: 6px;
-    margin-bottom: 12px;
+    margin-bottom: 0;
     padding: 3px;
     border-radius: 9px;
     background: var(--pale-green)
@@ -689,7 +757,7 @@
 
 .pos-payment-tabs button {
     flex: 1;
-    padding: 7px 5px;
+    padding: 6px 5px;
     border: 0;
     border-radius: 7px;
     background: transparent;
@@ -709,7 +777,7 @@
 .pos-change-row {
     display: flex;
     justify-content: space-between;
-    margin-top: 8px;
+    margin-top: 0;
     color: var(--muted);
     font-size: 11px
 }
@@ -721,16 +789,13 @@
 
 
 .pos-credit-fields {
-    margin-top: 11px
+    margin-top: 2px
 }
 
 
 .pos-order-footer {
-    position: sticky;
-    bottom: 0;
-    margin-top: auto;
-    padding-top: 13px;
-    background: var(--white)
+    flex: 1 1 0;
+    min-width: 0
 }
 
 
@@ -740,7 +805,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 42px;
+    min-height: 34px;
     border: 0;
     border-radius: 9px;
     background: var(--green);
@@ -764,31 +829,63 @@
 .pos-mobile-cart-bar {
     display: none
 }
+
 @media(min-width: 1200px) {
 
     .pos-layout {
-        grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr)
+        grid-template-columns: minmax(0, 1fr) 380px
     }
 
 
     .pos-product-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr))
+        grid-template-columns: repeat(4, minmax(0, 1fr))
     }
 }
-@media(min-width: 992px) {
+
+@media(min-width: 768px) {
+
+    .main-column[data-pos-page] {
+        height: 100vh;
+        min-height: 0;
+        overflow: hidden
+    }
+
+
+    .main-column[data-pos-page]>.app-footer {
+        display: none
+    }
+
+
+    .main-column[data-pos-page]>.content {
+        height: 100%;
+        min-height: 0;
+        overflow-y: auto
+    }
+
 
     .pos-orders-panel.offcanvas-lg {
-        position: sticky;
-        top: 92px;
-        display: block;
-        width: auto;
-        height: min(760px, calc(100vh - 112px));
-        min-height: 470px;
-        max-height: calc(100vh - 112px);
+        position: fixed;
+        top: 16px;
+        left: auto;
+        right: 16px;
+        bottom: 16px;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        width: min(380px, 27vw);
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        margin: 0;
         visibility: visible;
         transform: none;
         border: 1px solid var(--border);
-        border-radius: 14px
+        border-radius: 10px
+    }
+
+
+    .pos-product-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr))
     }
 
 
@@ -796,7 +893,28 @@
         display: none !important
     }
 }
-@media(max-width: 991.98px) {
+
+@media(min-width: 992px) {
+
+    .main-column[data-pos-page]>.topbar {
+        display: none
+    }
+}
+
+@media(min-width: 768px) and (max-width: 991.98px) {
+
+    .pos-payment-controls {
+        flex-wrap: wrap
+    }
+
+
+    .pos-payment-amount,
+    .pos-order-footer {
+        flex: 1 1 100%
+    }
+}
+
+@media(max-width: 767.98px) {
 
     .pos-layout {
         display: block
@@ -852,7 +970,7 @@
     }
 
 
-    .pos-mobile-cart-label > i {
+    .pos-mobile-cart-label>i {
         font-size: 18px
     }
 
@@ -882,6 +1000,7 @@
         padding-bottom: 76px
     }
 }
+
 @media(max-width: 575px) {
 
     .pos-page-header {

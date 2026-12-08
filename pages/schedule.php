@@ -25,6 +25,7 @@ switch ($page_view) {
                             <th>Mechanic</th>
                             <th>Notes</th>
                             <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody><?php foreach ($appointments as $a): ?><tr>
@@ -34,11 +35,11 @@ switch ($page_view) {
                                 <td><?= e($a['branch']) ?></td>
                                 <td><?= e($a['mechanic'] ?? 'Unassigned') ?></td>
                                 <td><?= e($a['notes'] ?? '—') ?></td>
-                                <td><?= status_badge($a['status']) ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
-                                </td>
+                                <td><?= status_badge($a['status']) ?></td>
+                                <td class="table-actions"><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex flex-wrap gap-1"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form></td>
                             </tr><?php endforeach;
                                 if (!$appointments): ?><tr>
-                                <td colspan="7">
+                                <td colspan="8">
                                     <div class="empty-state"><b>No appointments scheduled</b>Create an appointment to add it to the mechanic calendar.</div>
                                 </td>
                             </tr><?php endif; ?></tbody>

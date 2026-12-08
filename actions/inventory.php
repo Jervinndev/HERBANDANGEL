@@ -1,11 +1,53 @@
 <?php
 // Inventory mutations; manager permissions and branch scope are checked here and by the router.
-$modulePermissions = ['part_create' => 'inventory', 'stock_move' => 'inventory'];
+$modulePermissions = ['part_create' => 'inventory', 'part_update' => 'inventory', 'stock_move' => 'inventory'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
 }
 require_module($modulePermissions[$action]);
+
+function inventory_upload_part_image(): ?string
+{
+    if (!isset($_FILES['image']) || ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    $file = $_FILES['image'];
+    if (($file['error'] ?? UPLOAD_ERR_ERROR) !== UPLOAD_ERR_OK) {
+        throw new InvalidArgumentException('The part image could not be uploaded.');
+    }
+    if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+        throw new InvalidArgumentException('The part image is invalid.');
+    }
+    if (($file['size'] ?? 0) > 3 * 1024 * 1024) {
+        throw new InvalidArgumentException('The part image must be 3 MB or smaller.');
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mimeType = $finfo->file($file['tmp_name']);
+    $extensions = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+    if (!isset($extensions[$mimeType])) {
+        throw new InvalidArgumentException('Only JPG, PNG, and WebP images are allowed.');
+    }
+
+    $uploadDirectory = BASE_PATH . '/uploads/parts';
+    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+        throw new RuntimeException('The upload directory could not be created.');
+    }
+
+    $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
+    if (!move_uploaded_file($file['tmp_name'], $uploadDirectory . '/' . $filename)) {
+        throw new RuntimeException('The part image could not be saved.');
+    }
+
+    return 'uploads/parts/' . $filename;
+}
+
 switch ($action) {
         case 'part_create':
             if (!can_manage()) throw new RuntimeException('Only managers may add inventory parts.');
@@ -14,40 +56,7 @@ switch ($action) {
             $name = post_string('name', 160);
             $category = post_string('category', 80);
             $brand = post_string('brand', 80, false);
-            $imagePath = null;
-            $uploadedFile = null;
-            if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                $file = $_FILES['image'];
-                if (($file['error'] ?? UPLOAD_ERR_ERROR) !== UPLOAD_ERR_OK) {
-                    throw new InvalidArgumentException('The part image could not be uploaded.');
-                }
-                if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
-                    throw new InvalidArgumentException('The part image is invalid.');
-                }
-                if (($file['size'] ?? 0) > 3 * 1024 * 1024) {
-                    throw new InvalidArgumentException('The part image must be 3 MB or smaller.');
-                }
-                $finfo = new finfo(FILEINFO_MIME_TYPE);
-                $mimeType = $finfo->file($file['tmp_name']);
-                $extensions = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                    'image/webp' => 'webp',
-                ];
-                if (!isset($extensions[$mimeType])) {
-                    throw new InvalidArgumentException('Only JPG, PNG, and WebP images are allowed.');
-                }
-                $uploadDirectory = BASE_PATH . '/uploads/parts';
-                if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-                    throw new RuntimeException('The upload directory could not be created.');
-                }
-                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
-                $uploadedFile = $uploadDirectory . '/' . $filename;
-                if (!move_uploaded_file($file['tmp_name'], $uploadedFile)) {
-                    throw new RuntimeException('The part image could not be saved.');
-                }
-                $imagePath = 'uploads/parts/' . $filename;
-            }
+            $imagePath = inventory_upload_part_image();
             $unitCost = post_amount('unit_cost');
             $price = post_amount('selling_price');
             $reorder = post_int('reorder_level', 0);
@@ -68,6 +77,71 @@ switch ($action) {
             $pdo->commit();
             log_activity($pdo, 'part_created', 'part', (string)$partId, $sku);
             flash('success', 'Part added to the inventory catalog.');
+            break;
+        case 'part_update':
+            if (!can_manage()) throw new RuntimeException('Only managers may update inventory parts.');
+            $partId = post_int('part_id', 1);
+            $sku = strtoupper(post_string('sku', 60));
+            $barcode = post_string('barcode', 80, false);
+            $name = post_string('name', 160);
+            $category = post_string('category', 80);
+            $brand = post_string('brand', 80, false);
+            $unitCost = post_amount('unit_cost');
+            $price = post_amount('selling_price');
+            $reorder = post_int('reorder_level', 0);
+            $supplierInput = trim((string)($_POST['supplier_id'] ?? ''));
+            $supplierId = $supplierInput === '' ? null : filter_var($supplierInput, FILTER_VALIDATE_INT);
+            if ($supplierInput !== '' && ($supplierId === false || $supplierId < 1)) {
+                throw new InvalidArgumentException('Choose a valid supplier.');
+            }
+            $partCheck = $pdo->prepare('SELECT image_path, supplier_id FROM parts WHERE id=? AND is_active=1');
+            $partCheck->execute([$partId]);
+            $existingPart = $partCheck->fetch();
+            if (!$existingPart) {
+                throw new InvalidArgumentException('The inventory part could not be found.');
+            }
+            if ($supplierId) {
+                $supplierCheck = $pdo->prepare('SELECT id FROM suppliers WHERE id=? AND is_active=1');
+                $supplierCheck->execute([$supplierId]);
+                if (!$supplierCheck->fetchColumn() && $supplierId !== (int)($existingPart['supplier_id'] ?? 0)) {
+                    throw new InvalidArgumentException('Choose an active supplier.');
+                }
+            }
+
+            $barcodeValue = $barcode !== '' ? $barcode : null;
+            $skuCheck = $pdo->prepare('SELECT id FROM parts WHERE id <> ? AND sku = ? LIMIT 1');
+            $skuCheck->execute([$partId, $sku]);
+            $barcodeCheck = null;
+            if ($barcodeValue !== null) {
+                $barcodeCheck = $pdo->prepare('SELECT id FROM parts WHERE id <> ? AND barcode = ? LIMIT 1');
+                $barcodeCheck->execute([$partId, $barcodeValue]);
+            }
+            if ($skuCheck->fetchColumn() || ($barcodeCheck && $barcodeCheck->fetchColumn())) {
+                throw new InvalidArgumentException('That SKU or barcode is already assigned to another part.');
+            }
+
+            $imagePath = inventory_upload_part_image() ?? $existingPart['image_path'];
+            $update = $pdo->prepare(
+                'UPDATE parts
+                 SET sku=?, barcode=?, name=?, category=?, brand=?, image_path=?, supplier_id=?,
+                     unit_cost=?, selling_price=?, reorder_level=?
+                 WHERE id=? AND is_active=1'
+            );
+            $update->execute([
+                $sku,
+                $barcodeValue,
+                $name,
+                $category,
+                $brand !== '' ? $brand : null,
+                $imagePath,
+                $supplierId,
+                $unitCost,
+                $price,
+                $reorder,
+                $partId,
+            ]);
+            log_activity($pdo, 'part_updated', 'part', (string)$partId, $sku);
+            flash('success', 'Part details updated.');
             break;
         case 'stock_move':
             if (!can_manage()) throw new RuntimeException('Only managers may record stock movements.');

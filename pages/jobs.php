@@ -44,7 +44,8 @@ switch ($page_view) {
                             <th>Mechanic</th>
                             <th>Work / parts</th>
                             <th>Estimate</th>
-                            <th>Status / update</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -55,11 +56,11 @@ switch ($page_view) {
                                 <td><?= e($job['mechanic'] ?? 'Unassigned') ?></td>
                                 <td><?= e($job['complaint'] ?: '—') ?><?php if ($job['used_parts']): ?><small class="d-block text-muted">Parts: <?= e($job['used_parts']) ?></small><?php endif; ?><?php if ($job['warranty_until']): ?><small class="d-block text-muted">Warranty to <?= e($job['warranty_until']) ?></small><?php endif; ?></td>
                                 <td><?= money((float)$job['labor_total'] + (float)$job['parts_total']) ?><small class="d-block text-muted">Labor <?= money($job['labor_total']) ?> · Parts <?= money($job['parts_total']) ?></small></td>
-                                <td><?= status_badge($job['status']) ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="job_status"><input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>"><input type="hidden" name="return_page" value="jobs"><select class="form-select form-select-sm" name="status"><?php foreach (['Pending', 'In Progress', 'Completed', 'Released'] as $s): ?><option <?= $job['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
-                                </td>
+                                <td><?= status_badge($job['status']) ?></td>
+                                <td class="table-actions"><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex flex-wrap gap-1"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="job_status"><input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>"><input type="hidden" name="return_page" value="jobs"><select class="form-select form-select-sm" name="status"><?php foreach (['Pending', 'In Progress', 'Completed', 'Released'] as $s): ?><option <?= $job['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form></td>
                             </tr><?php endforeach;
                                 if (!$jobs): ?><tr>
-                                <td colspan="7">
+                                <td colspan="8">
                                     <div class="empty-state"><b>No job orders</b>New service jobs and mechanic tasks will appear here.</div>
                                 </td>
                             </tr><?php endif; ?>

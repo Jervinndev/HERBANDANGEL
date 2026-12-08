@@ -82,8 +82,7 @@ switch ($action) {
             }
             $pdo->commit();
             log_activity($pdo, 'sale_completed', 'transaction', (string)$saleId, $receipt . ' · ' . money($total));
-            flash('success', 'Sale completed. Receipt ' . $receipt . ' is ready to print.');
-            redirect(BASE_URL . '/index.php?report=receipt&id=' . $saleId);
+            redirect(BASE_URL . '/index.php?page=pos&completed_sale=' . $saleId);
         case 'sale_void':
             if (!can_manage()) throw new RuntimeException('Only managers can void transactions.');
             $saleId = post_int('sale_id', 1);

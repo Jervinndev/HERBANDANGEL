@@ -52,6 +52,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const cart = new Map();
   let selectedCategory = 'all';
 
+  const completedSaleModal = page.querySelector('#saleCompletedModal');
+  if (completedSaleModal) {
+    window.bootstrap.Modal.getOrCreateInstance(completedSaleModal).show();
+  }
+
   const formatMoney = (value) => `₱${Number(value).toLocaleString('en-PH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -127,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const renderCart = () => {
     cartList.replaceChildren();
+    cartList.classList.toggle('is-empty', !cart.size);
     let subtotal = 0;
     let itemCount = 0;
 
