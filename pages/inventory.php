@@ -56,10 +56,10 @@ switch ($page_view) {
                 </div>
             </div>
         <?php endif; ?>
-        <section class="card">
+        <section class="card inventory-table-card">
             <div class="card-header d-flex justify-content-between align-items-center"><span>Branch stock</span><input class="form-control inv-stock-search" placeholder="Search inventory…" data-table-search></div>
-            <div class="table-responsive">
-                <table class="table table-striped">
+            <div class="table-responsive inventory-table-wrap">
+                <table class="table table-striped table-hover inventory-table inventory-stock-table">
                     <thead>
                         <tr>
                             <th>Image</th>
@@ -71,7 +71,8 @@ switch ($page_view) {
                             <th>Cost</th>
                             <th>Price</th>
                             <th>Stock</th>
-                            <th>Status / actions</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -92,9 +93,18 @@ switch ($page_view) {
                                 <td><?= money($part['selling_price']) ?></td>
                                 <td><?= (int)$part['quantity'] ?> <small class="text-muted">/ reorder <?= (int)$part['reorder_level'] ?></small></td>
                                 <td><?= (int)$part['quantity'] === 0 ? '<span class="badge badge-soft-red">Out of stock</span>' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? '<span class="badge badge-soft-amber">Low stock</span>' : '<span class="badge badge-soft-green">In stock</span>') ?></td>
-                            </tr><?php endforeach; ?>
+                                <td class="table-actions">
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#partDetails-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">View</button>
+                                        <?php if (can_manage()): ?>
+                                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#partEdit-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">Edit</button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
                         <?php if (!$parts): ?><tr>
-                                <td colspan="9">
+                                <td colspan="11">
                                     <div class="empty-state"><b>No inventory records</b>Import the sample database or add parts to get started.</div>
                                 </td>
                             </tr><?php endif; ?>
@@ -105,10 +115,108 @@ switch ($page_view) {
                 <div class="d-flex gap-1"><button class="btn btn-sm btn-outline-secondary" type="button" data-page-prev>Previous</button><button class="btn btn-sm btn-outline-secondary" type="button" data-page-next>Next</button></div>
             </div>
         </section>
-        <section class="card mt-3">
+        <?php foreach ($parts as $part): ?>
+            <?php $partModalKey = (int)$part['branch_id'] . '-' . (int)$part['id']; ?>
+            <div class="modal fade" id="partDetails-<?= e($partModalKey) ?>" tabindex="-1" aria-labelledby="partDetailsTitle-<?= e($partModalKey) ?>" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="partDetailsTitle-<?= e($partModalKey) ?>">Part details</h5>
+                            <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                <?php if (!empty($part['image_path'])): ?>
+                                    <div class="col-md-4"><img class="inv-detail-image" src="<?= e(BASE_URL) ?>/<?= e($part['image_path']) ?>" alt="<?= e($part['name']) ?>"></div>
+                                <?php endif; ?>
+                                <div class="<?= !empty($part['image_path']) ? 'col-md-8' : 'col-12' ?>">
+                                    <dl class="row mb-0">
+                                        <dt class="col-sm-4">Part ID</dt><dd class="col-sm-8"><?= (int)$part['id'] ?></dd>
+                                        <dt class="col-sm-4">Part name</dt><dd class="col-sm-8"><?= e($part['name']) ?></dd>
+                                        <dt class="col-sm-4">SKU</dt><dd class="col-sm-8"><?= e($part['sku']) ?></dd>
+                                        <dt class="col-sm-4">Barcode</dt><dd class="col-sm-8"><?= e($part['barcode'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Category</dt><dd class="col-sm-8"><?= e($part['category']) ?></dd>
+                                        <dt class="col-sm-4">Brand</dt><dd class="col-sm-8"><?= e($part['brand'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Supplier</dt><dd class="col-sm-8"><?= e($part['supplier_name'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Branch</dt><dd class="col-sm-8"><?= e($part['branch_name']) ?></dd>
+                                        <dt class="col-sm-4">Unit cost</dt><dd class="col-sm-8"><?= money($part['unit_cost']) ?></dd>
+                                        <dt class="col-sm-4">Selling price</dt><dd class="col-sm-8"><?= money($part['selling_price']) ?></dd>
+                                        <dt class="col-sm-4">Quantity</dt><dd class="col-sm-8"><?= (int)$part['quantity'] ?></dd>
+                                        <dt class="col-sm-4">Reorder level</dt><dd class="col-sm-8"><?= (int)$part['reorder_level'] ?></dd>
+                                        <dt class="col-sm-4">Status</dt><dd class="col-sm-8"><?= (int)$part['is_active'] === 1 ? 'Active' : 'Inactive' ?></dd>
+                                        <dt class="col-sm-4">Created</dt><dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['created_at']))) ?></dd>
+                                        <dt class="col-sm-4">Last updated</dt><dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['updated_at']))) ?></dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Close</button></div>
+                    </div>
+                </div>
+            </div>
+            <?php if (can_manage()): ?>
+                <?php
+                $currentSupplierId = (int)($part['supplier_id'] ?? 0);
+                $currentSupplierIsListed = false;
+                foreach ($suppliers as $supplier) {
+                    if ((int)$supplier['id'] === $currentSupplierId) {
+                        $currentSupplierIsListed = true;
+                        break;
+                    }
+                }
+                ?>
+                <div class="modal fade" id="partEdit-<?= e($partModalKey) ?>" tabindex="-1" aria-labelledby="partEditTitle-<?= e($partModalKey) ?>" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php" enctype="multipart/form-data">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="partEditTitle-<?= e($partModalKey) ?>">Edit part details</h5>
+                                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body row g-2">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="module" value="inventory">
+                                    <input type="hidden" name="action" value="part_update">
+                                    <input type="hidden" name="return_page" value="inventory">
+                                    <input type="hidden" name="part_id" value="<?= (int)$part['id'] ?>">
+                                    <div class="col-6"><label class="form-label" for="edit-sku-<?= e($partModalKey) ?>">SKU</label><input class="form-control" id="edit-sku-<?= e($partModalKey) ?>" name="sku" value="<?= e($part['sku']) ?>" required maxlength="60"></div>
+                                    <div class="col-6"><label class="form-label" for="edit-barcode-<?= e($partModalKey) ?>">Barcode</label><input class="form-control" id="edit-barcode-<?= e($partModalKey) ?>" name="barcode" value="<?= e($part['barcode'] ?? '') ?>" maxlength="80"></div>
+                                    <div class="col-12"><label class="form-label" for="edit-name-<?= e($partModalKey) ?>">Part name</label><input class="form-control" id="edit-name-<?= e($partModalKey) ?>" name="name" value="<?= e($part['name']) ?>" required maxlength="160"></div>
+                                    <div class="col-6"><label class="form-label" for="edit-category-<?= e($partModalKey) ?>">Category</label><input class="form-control" id="edit-category-<?= e($partModalKey) ?>" name="category" value="<?= e($part['category']) ?>" required maxlength="80"></div>
+                                    <div class="col-6"><label class="form-label" for="edit-brand-<?= e($partModalKey) ?>">Brand</label><input class="form-control" id="edit-brand-<?= e($partModalKey) ?>" name="brand" value="<?= e($part['brand'] ?? '') ?>" maxlength="80"></div>
+                                    <div class="col-12">
+                                        <label class="form-label" for="edit-supplier-<?= e($partModalKey) ?>">Supplier</label>
+                                        <select class="form-select" id="edit-supplier-<?= e($partModalKey) ?>" name="supplier_id">
+                                            <option value="" <?= $currentSupplierId === 0 ? 'selected' : '' ?>>No supplier assigned</option>
+                                            <?php if ($currentSupplierId > 0 && !$currentSupplierIsListed): ?><option value="<?= $currentSupplierId ?>" selected><?= e($part['supplier_name'] ?? 'Current supplier') ?> (inactive)</option><?php endif; ?>
+                                            <?php foreach ($suppliers as $supplier): ?>
+                                                <option value="<?= (int)$supplier['id'] ?>" <?= (int)$supplier['id'] === $currentSupplierId ? 'selected' : '' ?>><?= e($supplier['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-6"><label class="form-label" for="edit-unit-cost-<?= e($partModalKey) ?>">Unit cost</label><input class="form-control" id="edit-unit-cost-<?= e($partModalKey) ?>" type="number" step=".01" min="0" name="unit_cost" value="<?= e($part['unit_cost']) ?>" required></div>
+                                    <div class="col-6"><label class="form-label" for="edit-selling-price-<?= e($partModalKey) ?>">Selling price</label><input class="form-control" id="edit-selling-price-<?= e($partModalKey) ?>" type="number" step=".01" min="0" name="selling_price" value="<?= e($part['selling_price']) ?>" required></div>
+                                    <div class="col-6"><label class="form-label" for="edit-reorder-level-<?= e($partModalKey) ?>">Reorder level</label><input class="form-control" id="edit-reorder-level-<?= e($partModalKey) ?>" type="number" min="0" name="reorder_level" value="<?= (int)$part['reorder_level'] ?>" required></div>
+                                    <div class="col-12">
+                                        <label class="form-label" for="edit-image-<?= e($partModalKey) ?>">Replace part image</label>
+                                        <input class="form-control" id="edit-image-<?= e($partModalKey) ?>" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+                                        <small class="text-muted">Optional. JPG, PNG, or WebP; maximum 3 MB. Leave empty to keep the current image.</small>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+                                    <button class="btn btn-primary" type="submit">Save changes</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <section class="card mt-3 inventory-table-card">
             <div class="card-header">Recent stock movement log <span class="mini-muted">(latest 100)</span></div>
-            <div class="table-responsive">
-                <table class="table table-striped">
+            <div class="table-responsive inventory-table-wrap">
+                <table class="table table-striped table-hover inventory-table inventory-movement-table">
                     <thead>
                         <tr>
                             <th>Date</th>

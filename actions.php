@@ -18,6 +18,7 @@ if (!in_array($returnPage, $returnPages, true)) $returnPage = 'dashboard';
 $allowedModules = ['auth', 'inventory', 'transfers', 'pos', 'customers', 'credits', 'jobs', 'schedule', 'users'];
 $actionRoutes = [
     'part_create' => ['inventory', 'inventory'],
+    'part_update' => ['inventory', 'inventory'],
     'stock_move' => ['inventory', 'inventory'],
     'transfer_request' => ['transfers', 'transfers'],
     'transfer_approve' => ['transfers', 'transfers'],

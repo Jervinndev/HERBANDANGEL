@@ -15,6 +15,25 @@
 }
 
 
+.receipt-shop-logo {
+    display: block;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 8px;
+    object-fit: contain
+}
+
+
+.receipt-shop-logo[hidden] {
+    display: none !important
+}
+
+
+.receipt-shop-contact[hidden] {
+    display: none !important
+}
+
+
 .receipt-line {
     display: flex;
     justify-content: space-between;
@@ -28,7 +47,8 @@
     .sidebar,
     .topbar,
     .app-footer,
-    .no-print {
+    .no-print,
+    .modal-backdrop {
         display: none !important
     }
 

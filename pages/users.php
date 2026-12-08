@@ -24,6 +24,7 @@ switch ($page_view) {
                             <th>Role</th>
                             <th>Last sign in</th>
                             <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody><?php foreach ($users as $u): ?><tr>
@@ -32,7 +33,17 @@ switch ($page_view) {
                                 <td><?= e($u['branch_name'] ?? 'All branches') ?></td>
                                 <td><?= e($u['role_name']) ?></td>
                                 <td><?= e($u['last_login_at'] ? date('M j, Y g:i A', strtotime($u['last_login_at'])) : 'Never') ?></td>
-                                <td><?= (int)$u['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><?php if (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true)): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editUser<?= (int)$u['id'] ?>">Edit</button><?php endif; ?><?php if ((int)$u['id'] !== (int)$user['id'] && (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true))): ?><form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form><?php endif; ?></td>
+                                <td><?= (int)$u['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?></td>
+                                <td class="table-actions">
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <?php if (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true)): ?>
+                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editUser<?= (int)$u['id'] ?>">Edit</button>
+                                        <?php endif; ?>
+                                        <?php if ((int)$u['id'] !== (int)$user['id'] && (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true))): ?>
+                                            <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
                             </tr><?php endforeach; ?>                            </tbody>
                 </table>
             </div>
@@ -73,7 +84,8 @@ switch ($page_view) {
                             <th>Address</th>
                             <th>Phone</th>
                             <th>Staff</th>
-                            <th>Status / actions</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody><?php foreach ($branches as $b): ?><tr>
@@ -82,7 +94,12 @@ switch ($page_view) {
                                 <td><?= e($b['address']) ?></td>
                                 <td><?= e($b['phone'] ?? '—') ?></td>
                                 <td><?= (int)$b['staff_count'] ?></td>
-                                <td><?= (int)$b['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editBranch<?= (int)$b['id'] ?>">Edit</button><form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary ms-1">Toggle</button></form>
+                                <td><?= (int)$b['is_active'] ? '<span class="badge badge-soft-green">Active</span>' : '<span class="badge badge-soft-red">Inactive</span>' ?></td>
+                                <td class="table-actions">
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBranch<?= (int)$b['id'] ?>">Edit</button>
+                                        <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form>
+                                    </div>
                                 </td>
                             </tr><?php endforeach; ?></tbody>
                 </table>

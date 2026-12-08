@@ -41,6 +41,14 @@ switch ($page_view) {
         $topsParams = (is_owner() && !empty($_GET['branch_id'])) ? [(int)$_GET['branch_id']] : (!is_owner() ? [(int)$user['branch_id']] : []);
         $topsStmt->execute($topsParams);
         $tops = $topsStmt->fetchAll();
+        [$recentSalesScope, $recentSalesParams] = branch_scope('t.branch_id');
+        $recentSalesStmt = $pdo->prepare("SELECT t.receipt_no,t.created_at,t.total,c.name customer FROM transactions t LEFT JOIN customers c ON c.id=t.customer_id WHERE t.status='Completed'{$recentSalesScope} ORDER BY t.created_at DESC LIMIT 5");
+        $recentSalesStmt->execute($recentSalesParams);
+        $recentSales = $recentSalesStmt->fetchAll();
+        [$lowStockTableScope, $lowStockTableParams] = branch_scope('bi.branch_id');
+        $lowStockTableStmt = $pdo->prepare("SELECT p.name,p.sku,bi.quantity,p.reorder_level,b.name branch_name FROM branch_inventory bi JOIN parts p ON p.id=bi.part_id JOIN branches b ON b.id=bi.branch_id WHERE p.is_active=1 AND bi.quantity<=p.reorder_level{$lowStockTableScope} ORDER BY bi.quantity ASC,p.name LIMIT 5");
+        $lowStockTableStmt->execute($lowStockTableParams);
+        $lowStockParts = $lowStockTableStmt->fetchAll();
         page_heading('Good ' . (date('G') < 12 ? 'morning' : (date('G') < 18 ? 'afternoon' : 'evening')) . ', ' . $user['name'], 'Here is what is happening across your shop today.');
         branch_filter($pdo);
 ?>
@@ -77,6 +85,68 @@ switch ($page_view) {
                             data-values="<?= e(json_encode(array_map('intval', array_column($tops, 'qty')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
                             <canvas id="parts-chart"></canvas>
                         </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-xl-6">
+                <section class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">Recent sales <span class="mini-muted">Latest 5 completed</span></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Receipt</th>
+                                    <th>Date</th>
+                                    <th>Customer</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($recentSales as $sale): ?>
+                                    <tr>
+                                        <td><?= e($sale['receipt_no']) ?></td>
+                                        <td><?= e(date('M j, g:i A', strtotime($sale['created_at']))) ?></td>
+                                        <td><?= e($sale['customer'] ?? 'Walk-in') ?></td>
+                                        <td class="text-end"><?= money($sale['total']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                <?php if (!$recentSales): ?>
+                                    <tr><td colspan="4" class="text-center text-muted py-4">No completed sales yet.</td></tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xl-6">
+                <section class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">Low-stock parts <span class="mini-muted">At or below reorder level</span></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <?php if (is_owner()): ?><th>Branch</th><?php endif; ?>
+                                    <th>Part</th>
+                                    <th class="text-end">In stock</th>
+                                    <th class="text-end">Reorder at</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($lowStockParts as $part): ?>
+                                    <tr>
+                                        <?php if (is_owner()): ?><td><?= e($part['branch_name']) ?></td><?php endif; ?>
+                                        <td><strong><?= e($part['name']) ?></strong><small class="d-block text-muted"><?= e($part['sku']) ?></small></td>
+                                        <td class="text-end"><?= (int)$part['quantity'] ?></td>
+                                        <td class="text-end"><?= (int)$part['reorder_level'] ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                <?php if (!$lowStockParts): ?>
+                                    <tr><td colspan="<?= is_owner() ? 4 : 3 ?>" class="text-center text-muted py-4">No low-stock parts to show.</td></tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
                     </div>
                 </section>
             </div>

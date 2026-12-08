@@ -21,6 +21,7 @@ if (!is_owner() && (int)$sale['branch_id'] !== (int)current_user()['branch_id'])
 $items = $pdo->prepare('SELECT td.*,p.name,p.sku FROM transaction_details td JOIN parts p ON p.id=td.part_id WHERE td.transaction_id=?');
 $items->execute([$id]);
 $lines = $items->fetchAll();
+$autoPrint = (string)($_GET['print'] ?? '') === '1';
 ?>
 <!doctype html>
 <html lang="en">
@@ -31,27 +32,38 @@ $lines = $items->fetchAll();
 
 <body class="bg-light">
     <div class="no-print text-center py-3"><button class="btn btn-primary" onclick="window.print()">Print receipt</button> <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/index.php?page=pos-history">Back to POS history</a></div>
-    <main class="receipt">
-        <?php pdf_shop_header($sale['branch_name'], $sale['branch_address'], $sale['branch_phone']); ?>
+    <main class="receipt" data-receipt-document>
+        <div class="receipt-shop-header">
+            <img class="receipt-shop-logo" data-receipt-logo alt="Shop logo" hidden>
+            <h2 data-receipt-field="shopName">Herb &amp; Angel Motorshop</h2>
+            <p class="text-center small mb-0"><?= e($sale['branch_name']) ?></p>
+            <p class="receipt-shop-contact text-center small" data-receipt-contact>
+                <span data-receipt-field="address" data-receipt-default="<?= e($sale['branch_address'] ?? '') ?>"><?= e($sale['branch_address'] ?? '') ?></span><span data-receipt-contact-separator> · </span><span data-receipt-field="phone" data-receipt-default="<?= e($sale['branch_phone'] ?? '') ?>"><?= e($sale['branch_phone'] ?? '') ?></span>
+            </p>
+        </div>
         <hr>
-        <div class="receipt-line"><span>Receipt</span><strong><?= e($sale['receipt_no']) ?></strong></div>
-        <div class="receipt-line"><span>Date</span><span><?= e(date('M j, Y g:i A', strtotime($sale['created_at']))) ?></span></div>
-        <div class="receipt-line"><span>Cashier</span><span><?= e($sale['cashier']) ?></span></div>
-        <div class="receipt-line"><span>Customer</span><span><?= e($sale['customer'] ?? 'Walk-in') ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="receipt">Receipt</span><strong><?= e($sale['receipt_no']) ?></strong></div>
+        <div class="receipt-line"><span data-receipt-label="date">Date</span><span><?= e(date('M j, Y g:i A', strtotime($sale['created_at']))) ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="cashier">Cashier</span><span><?= e($sale['cashier']) ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="customer">Customer</span><span><?= e($sale['customer'] ?? 'Walk-in') ?></span></div>
         <hr>
         <?php foreach ($lines as $line): ?><div class="receipt-line"><span><?= e($line['name']) ?><small class="d-block text-muted"><?= (int)$line['quantity'] ?> × <?= money($line['unit_price']) ?></small></span><strong><?= money($line['line_total']) ?></strong></div><?php endforeach; ?>
         <hr>
-        <div class="receipt-line"><span>Subtotal</span><span><?= money($sale['subtotal']) ?></span></div>
-        <div class="receipt-line"><span>Discount</span><span><?= money($sale['discount']) ?></span></div>
-        <div class="receipt-line fs-5 fw-bold"><span>Total</span><span><?= money($sale['total']) ?></span></div>
-        <div class="receipt-line"><span>Payment</span><span><?= e($sale['payment_method']) ?></span></div>
-        <div class="receipt-line"><span>Amount paid</span><span><?= money($sale['amount_paid']) ?></span></div><?php if ($sale['payment_method'] === 'Cash'): ?><div class="receipt-line"><span>Change</span><span><?= money($sale['change_due']) ?></span></div><?php else: ?><div class="receipt-line"><span>Balance due</span><span><?= money((float)$sale['total'] - (float)$sale['amount_paid']) ?></span></div><?php endif; ?>
+        <div class="receipt-line"><span data-receipt-label="subtotal">Subtotal</span><span><?= money($sale['subtotal']) ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="discount">Discount</span><span><?= money($sale['discount']) ?></span></div>
+        <div class="receipt-line fs-5 fw-bold"><span data-receipt-label="total">Total</span><span><?= money($sale['total']) ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="payment">Payment</span><span><?= e($sale['payment_method']) ?></span></div>
+        <div class="receipt-line"><span data-receipt-label="amountPaid">Amount paid</span><span><?= money($sale['amount_paid']) ?></span></div><?php if ($sale['payment_method'] === 'Cash'): ?><div class="receipt-line"><span data-receipt-label="change">Change</span><span><?= money($sale['change_due']) ?></span></div><?php else: ?><div class="receipt-line"><span data-receipt-label="balanceDue">Balance due</span><span><?= money((float)$sale['total'] - (float)$sale['amount_paid']) ?></span></div><?php endif; ?>
         <?php if ($sale['status'] === 'Voided'): ?>
             <hr>
             <p class="text-danger fw-bold text-center">VOIDED · <?= e($sale['void_reason']) ?></p><?php endif; ?>
         <hr>
-        <p class="text-center small mb-0">Thank you for choosing Herb &amp; Angel Motorshop!</p>
+        <p class="text-center small mb-0" data-receipt-footer>Thank you for choosing Herb &amp; Angel Motorshop!</p>
     </main>
+    <script src="<?= e(BASE_URL) ?>/assets/js/modules/receipt-customizer.js?v=<?= (int)filemtime(BASE_PATH . '/assets/js/modules/receipt-customizer.js') ?>"></script>
+    <?php if ($autoPrint): ?>
+        <script>window.addEventListener('load', () => window.print());</script>
+    <?php endif; ?>
 </body>
 
 </html>

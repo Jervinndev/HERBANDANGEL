@@ -15,23 +15,41 @@ switch ($page_view) {
         $categoryStmt->execute([$branch]);
         $categories = $categoryStmt->fetchAll(PDO::FETCH_COLUMN);
         $customers = $pdo->query('SELECT id,name,phone FROM customers ORDER BY name')->fetchAll();
-        ?>
+        $completedSale = null;
+        $completedSaleLines = [];
+        $completedSaleId = filter_input(INPUT_GET, 'completed_sale', FILTER_VALIDATE_INT);
+        if ($completedSaleId) {
+            $completedSaleSql = 'SELECT t.id,t.receipt_no,t.created_at,t.subtotal,t.discount,t.total,t.amount_paid,t.change_due,t.payment_method,c.name customer FROM transactions t LEFT JOIN customers c ON c.id=t.customer_id WHERE t.id=?';
+            $completedSaleParams = [$completedSaleId];
+            if (!is_owner()) {
+                $completedSaleSql .= ' AND t.branch_id=?';
+                $completedSaleParams[] = (int)$user['branch_id'];
+            }
+            $completedSaleStmt = $pdo->prepare($completedSaleSql);
+            $completedSaleStmt->execute($completedSaleParams);
+            $completedSale = $completedSaleStmt->fetch() ?: null;
+            if ($completedSale) {
+                $completedSaleLinesStmt = $pdo->prepare('SELECT p.name,td.quantity,td.unit_price,td.line_total FROM transaction_details td JOIN parts p ON p.id=td.part_id WHERE td.transaction_id=? ORDER BY td.id');
+                $completedSaleLinesStmt->execute([(int)$completedSale['id']]);
+                $completedSaleLines = $completedSaleLinesStmt->fetchAll();
+            }
+        }
+?>
         <section class="pos-page" data-pos-page>
-            <header class="pos-page-header">
-                <div>
-                    <span class="pos-eyebrow">SALES TERMINAL</span>
-                    <h1>Point of Sale</h1>
-                    <p>Find parts, add them to the order, and take payment.</p>
-                </div>
-                <label class="pos-search">
-                    <i class="bi bi-search" aria-hidden="true"></i>
-                    <input id="product-search" type="search" placeholder="Search by part name or SKU / scan barcode" autocomplete="off" autofocus aria-label="Search parts by name, SKU, or barcode">
-                    <kbd>Enter</kbd>
-                </label>
-            </header>
-
             <div class="pos-layout">
                 <section class="pos-catalog" aria-label="Available parts">
+                    <header class="pos-page-header">
+                        <div>
+                            <span class="pos-eyebrow">SALES TERMINAL</span>
+                            <h1>Point of Sale</h1>
+                            <p>Find parts, add them to the order, and take payment.</p>
+                        </div>
+                        <label class="pos-search">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input id="product-search" type="search" placeholder="Search by part name or SKU / scan barcode" autocomplete="off" autofocus aria-label="Search parts by name, SKU, or barcode">
+                            <kbd>Enter</kbd>
+                        </label>
+                    </header>
                     <div class="pos-section-heading">
                         <h2>Available parts</h2>
                         <a class="pos-view-all" href="#product-grid" data-view-all>View all</a>
@@ -89,81 +107,13 @@ switch ($page_view) {
                             </article>
                         <?php endforeach; ?>
                     </div>
-                    <div class="pos-empty-results" id="pos-empty-results"<?= $products ? ' hidden' : '' ?>>
+                    <div class="pos-empty-results" id="pos-empty-results" <?= $products ? ' hidden' : '' ?>>
                         <i class="bi bi-search" aria-hidden="true"></i>
                         <strong><?= $products ? 'No parts match your search.' : 'No parts available at this branch.' ?></strong>
                         <span>Try another search or category.</span>
                     </div>
                 </section>
 
-                <aside class="offcanvas offcanvas-lg offcanvas-bottom pos-orders-panel" id="posOrders" tabindex="-1" aria-labelledby="pos-orders-title">
-                    <div class="pos-orders-content">
-                        <div class="pos-orders-header">
-                            <h2 id="pos-orders-title">Orders</h2>
-                            <button class="btn-close d-lg-none" type="button" data-bs-dismiss="offcanvas" aria-label="Close orders"></button>
-                        </div>
-                        <div class="offcanvas-body pos-orders-body">
-                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php" id="pos-form">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="module" value="pos">
-                                <input type="hidden" name="action" value="sale_create">
-                                <input type="hidden" name="return_page" value="pos">
-                                <input type="hidden" name="branch_id" value="<?= $branch ?>">
-                                <input type="hidden" id="cart-json" name="cart_json" value="[]">
-                                <input type="hidden" id="payment-method" name="payment_method" value="Cash">
-
-                                <label class="form-label" for="pos-customer">Customer <span>(optional for cash)</span></label>
-                                <select class="form-select pos-customer-select" name="customer_id" id="pos-customer">
-                                    <option value="">Walk-in customer</option>
-                                    <?php foreach ($customers as $customer): ?>
-                                        <option value="<?= (int)$customer['id'] ?>"><?= e($customer['name']) ?> · <?= e($customer['phone']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-
-                                <div class="pos-cart-list" id="cart-lines" aria-live="polite">
-                                    <div class="pos-cart-empty">Your order is empty.</div>
-                                </div>
-
-                                <div class="pos-summary">
-                                    <div class="pos-summary-row"><span>Items subtotal</span><strong id="cart-subtotal">₱0.00</strong></div>
-                                    <div class="pos-discount-row">
-                                        <label for="discount">Discount</label>
-                                        <div class="pos-discount-input">
-                                            <input id="discount" class="form-control" type="number" name="discount" value="0" min="0" step="0.01" inputmode="decimal" required aria-label="Discount value">
-                                            <select id="discount-type" class="form-select" name="discount_type" aria-label="Discount type">
-                                                <option value="amount">₱</option>
-                                                <option value="percent">%</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="pos-summary-row pos-summary-discount"><span>Discount amount</span><strong id="cart-discount">−₱0.00</strong></div>
-                                    <div class="pos-summary-row pos-summary-total"><span>Total Amount</span><strong id="cart-total">₱0.00</strong></div>
-                                </div>
-
-                                <section class="pos-payment-section" aria-label="Payment">
-                                    <h3>Payments</h3>
-                                    <div class="pos-payment-tabs" role="tablist" aria-label="Payment method">
-                                        <button class="is-active" type="button" role="tab" aria-selected="true" data-payment-choice="Cash">Cash</button>
-                                        <button type="button" role="tab" aria-selected="false" data-payment-choice="Credit">Customer credit</button>
-                                    </div>
-                                    <label class="form-label" for="amount-paid"><span data-amount-label>Amount received</span></label>
-                                    <input id="amount-paid" class="form-control" type="number" name="amount_paid" min="0" step="0.01" value="0" inputmode="decimal" required>
-                                    <div class="pos-change-row" id="pos-change-row"><span>Change</span><strong id="cart-change">₱0.00</strong></div>
-                                    <div class="pos-credit-fields" id="pos-credit-fields" hidden>
-                                        <label class="form-label" for="due-date">Credit due date</label>
-                                        <input class="form-control" type="date" name="due_date" id="due-date" min="<?= date('Y-m-d') ?>" disabled>
-                                    </div>
-                                </section>
-
-                                <div class="pos-order-footer">
-                                    <button class="pos-complete-button" id="complete-sale" type="submit" disabled>
-                                        Complete Sale <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </aside>
             </div>
 
             <div class="pos-mobile-cart-bar">
@@ -175,6 +125,78 @@ switch ($page_view) {
             </div>
             <p class="visually-hidden" id="pos-announcer" aria-live="polite"></p>
         </section>
+        <?php if ($completedSale): ?>
+            <div class="modal fade" id="saleCompletedModal" tabindex="-1" aria-labelledby="saleCompletedTitle" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <div>
+                                <h2 class="modal-title fs-5" id="saleCompletedTitle">Sale completed</h2>
+                                <p class="small text-muted mb-0">Review the sale details or print the receipt.</p>
+                            </div>
+                            <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Receipt number</small>
+                                    <strong><?= e($completedSale['receipt_no']) ?></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Date</small>
+                                    <strong><?= e(date('M j, Y g:i A', strtotime($completedSale['created_at']))) ?></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Customer</small>
+                                    <strong><?= e($completedSale['customer'] ?? 'Walk-in') ?></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Payment method</small>
+                                    <strong><?= e($completedSale['payment_method']) ?></strong>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Item</th>
+                                            <th class="text-end">Qty</th>
+                                            <th class="text-end">Price</th>
+                                            <th class="text-end">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($completedSaleLines as $line): ?>
+                                            <tr>
+                                                <td><?= e($line['name']) ?></td>
+                                                <td class="text-end"><?= (int)$line['quantity'] ?></td>
+                                                <td class="text-end"><?= money($line['unit_price']) ?></td>
+                                                <td class="text-end"><?= money($line['line_total']) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="border-top pt-2">
+                                <div class="d-flex justify-content-between"><span>Subtotal</span><strong><?= money($completedSale['subtotal']) ?></strong></div>
+                                <div class="d-flex justify-content-between"><span>Discount</span><strong><?= money($completedSale['discount']) ?></strong></div>
+                                <div class="d-flex justify-content-between fs-5 fw-bold mt-2"><span>Total</span><strong class="text-success"><?= money($completedSale['total']) ?></strong></div>
+                                <div class="d-flex justify-content-between mt-2"><span>Amount paid</span><strong><?= money($completedSale['amount_paid']) ?></strong></div>
+                                <?php if ($completedSale['payment_method'] === 'Cash'): ?>
+                                    <div class="d-flex justify-content-between"><span>Change</span><strong><?= money($completedSale['change_due']) ?></strong></div>
+                                <?php else: ?>
+                                    <div class="d-flex justify-content-between"><span>Balance due</span><strong><?= money((float)$completedSale['total'] - (float)$completedSale['amount_paid']) ?></strong></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Done</button>
+                            <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$completedSale['id'] ?>&amp;print=1" target="_blank" rel="noopener">Print receipt</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
     <?php break;
     case 'sales':
         [$scope, $params] = branch_scope('t.branch_id');
@@ -202,7 +224,8 @@ switch ($page_view) {
                             <th>Cashier</th>
                             <th>Total</th>
                             <th>Payment</th>
-                            <th>Status / action</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -214,7 +237,8 @@ switch ($page_view) {
                                 <td><?= e($sale['cashier']) ?></td>
                                 <td><?= money($sale['total']) ?></td>
                                 <td><?= e($sale['payment_method']) ?></td>
-                                <td><?= status_badge($sale['status']) ?><?php if ($sale['status'] === 'Completed' && can_manage()): ?><button class="btn btn-sm btn-outline-danger ms-1" data-bs-toggle="modal" data-bs-target="#void<?= (int)$sale['id'] ?>">Void</button>
+                                <td><?= status_badge($sale['status']) ?></td>
+                                <td class="table-actions"><?php if ($sale['status'] === 'Completed' && can_manage()): ?><button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#void<?= (int)$sale['id'] ?>">Void</button>
                                     <div class="modal fade" id="void<?= (int)$sale['id'] ?>">
                                         <div class="modal-dialog">
                                             <div class="modal-content">
@@ -227,11 +251,11 @@ switch ($page_view) {
                                                 </form>
                                             </div>
                                         </div>
-                                    </div><?php endif; ?>
+                                    </div><?php else: ?>—<?php endif; ?>
                                 </td>
                             </tr><?php endforeach; ?>
                         <?php if (!$sales): ?><tr>
-                                <td colspan="8">
+                                <td colspan="9">
                                     <div class="empty-state"><b>No sales recorded</b>Completed POS transactions will appear here.</div>
                                 </td>
                             </tr><?php endif; ?>

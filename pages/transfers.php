@@ -32,7 +32,8 @@ switch ($page_view) {
                             <th>Requested by</th>
                             <th>Items</th>
                             <th>Status</th>
-                            <th>Date / action</th>
+                            <th>Date</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -50,11 +51,12 @@ switch ($page_view) {
                                 <td><?= e($transfer['requester']) ?></td>
                                 <td><?php foreach ($items as $item): ?><span class="d-block"><?= e($item['name']) ?> × <?= (int)$item['quantity'] ?></span><?php endforeach; ?></td>
                                 <td><?= status_badge($transfer['status']) ?><?php if ($transfer['review_notes']): ?><small class="d-block text-muted"><?= e($transfer['review_notes']) ?></small><?php endif; ?><?php foreach ($history as $event): ?><small class="d-block text-muted"><?= e($event['status']) ?> · <?= e($event['user_name']) ?> · <?= e(date('M j g:i A', strtotime($event['created_at']))) ?><?= $event['notes'] ? ' · ' . e($event['notes']) : '' ?></small><?php endforeach; ?></td>
-                                <td><?= e(date('M j, Y', strtotime($transfer['created_at']))) ?><?php if (is_owner() && $transfer['status'] === 'Pending'): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex gap-1 mt-2"><?= csrf_field() ?><input type="hidden" name="module" value="transfers"><input type="hidden" name="transfer_id" value="<?= (int)$transfer['id'] ?>"><input type="hidden" name="return_page" value="transfers"><input class="form-control form-control-sm" name="review_notes" placeholder="Note" maxlength="255"><button class="btn btn-sm btn-success" name="action" value="transfer_approve">Approve</button><button class="btn btn-sm btn-outline-danger" name="action" value="transfer_reject">Reject</button></form><?php endif; ?></td>
+                                <td><?= e(date('M j, Y', strtotime($transfer['created_at']))) ?></td>
+                                <td class="table-actions transfer-actions"><?php if (is_owner() && $transfer['status'] === 'Pending'): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex flex-wrap gap-1"><?= csrf_field() ?><input type="hidden" name="module" value="transfers"><input type="hidden" name="transfer_id" value="<?= (int)$transfer['id'] ?>"><input type="hidden" name="return_page" value="transfers"><input class="form-control form-control-sm transfer-review-note" name="review_notes" placeholder="Note" maxlength="255"><button class="btn btn-sm btn-success" name="action" value="transfer_approve">Approve</button><button class="btn btn-sm btn-outline-danger" name="action" value="transfer_reject">Reject</button></form><?php else: ?>—<?php endif; ?></td>
                             </tr>
                         <?php endforeach;
                         if (!$transfers): ?><tr>
-                                <td colspan="7">
+                                <td colspan="8">
                                     <div class="empty-state"><b>No stock transfers yet</b>Requests and their status history appear here.</div>
                                 </td>
                             </tr><?php endif; ?>
