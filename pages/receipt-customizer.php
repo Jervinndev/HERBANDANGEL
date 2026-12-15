@@ -15,7 +15,7 @@ if (!defined('BASE_PATH')) {
 
     <div class="receipt-customizer-grid">
         <section class="card receipt-preview-card" aria-label="Receipt preview">
-            <div class="card-header">Full receipt preview</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-receipt" aria-hidden="true"></i>Full receipt preview</span></div>
             <div class="card-body receipt-preview-stage">
                 <article class="receipt receipt-custom-preview" data-receipt-preview>
                     <div class="receipt-shop-header">
@@ -48,7 +48,7 @@ if (!defined('BASE_PATH')) {
         </section>
 
         <section class="card receipt-customizer-settings" aria-label="Receipt customization settings">
-            <div class="card-header">Customize receipt</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-sliders" aria-hidden="true"></i>Customize receipt</span></div>
             <div class="card-body">
                 <form data-receipt-form>
                     <div class="mb-3">

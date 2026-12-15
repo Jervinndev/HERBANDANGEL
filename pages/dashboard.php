@@ -53,9 +53,9 @@ switch ($page_view) {
         branch_filter($pdo);
 ?>
         <div class="row g-3 mb-4">
-            <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', '₱'], ['Low-stock items', $lowStock, 'At or below reorder level', '▦'], ['Pending transfers', $pendingTransfers, 'Awaiting review', '⇄'], ['Active job orders', $activeJobs, 'Pending or in progress', '⚙'], ['Overdue credits', $overdue, 'Past their due date', '!']] as [$label, $value, $note, $icon]): ?>
+            <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', 'bi-cash-stack', 'metric-card-today-sales'], ['Low-stock items', $lowStock, 'At or below reorder level', 'bi-exclamation-triangle', ''], ['Pending transfers', $pendingTransfers, 'Awaiting review', 'bi-arrow-left-right', ''], ['Active job orders', $activeJobs, 'Pending or in progress', 'bi-wrench-adjustable', ''], ['Overdue credits', $overdue, 'Past their due date', 'bi-credit-card-2-front', '']] as [$label, $value, $note, $icon, $cardClass]): ?>
                 <div class="col-6 col-xl">
-                    <div class="card metric-card"><span class="metric-icon"><?= e($icon) ?></span>
+                    <div class="card metric-card <?= e($cardClass) ?>"><span class="metric-icon"><i class="bi <?= e($icon) ?>" aria-hidden="true"></i></span>
                         <div class="metric-label"><?= e($label) ?></div>
                         <div class="metric-value"><?= e($value) ?></div>
                         <div class="metric-note"><?= e($note) ?></div>
@@ -66,7 +66,7 @@ switch ($page_view) {
         <div class="row g-3 mb-4">
             <div class="col-xl-7">
                 <section class="card h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center">Sales overview <span class="mini-muted">Last 7 days</span></div>
+                    <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Sales overview</span><span class="mini-muted">Last 7 days</span></div>
                     <div class="card-body">
                         <div class="dashboard-chart-wrap" data-dashboard-chart="sales"
                             data-labels="<?= e(json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
@@ -78,7 +78,7 @@ switch ($page_view) {
             </div>
             <div class="col-xl-5">
                 <section class="card h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center">Top-selling parts <span class="mini-muted">Last 30 days</span></div>
+                    <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-box-seam" aria-hidden="true"></i>Top-selling parts</span><span class="mini-muted">Last 30 days</span></div>
                     <div class="card-body">
                         <div class="dashboard-chart-wrap" data-dashboard-chart="parts"
                             data-labels="<?= e(json_encode(array_column($tops, 'name'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
@@ -92,7 +92,7 @@ switch ($page_view) {
         <div class="row g-3">
             <div class="col-xl-6">
                 <section class="card h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center">Recent sales <span class="mini-muted">Latest 5 completed</span></div>
+                    <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-receipt" aria-hidden="true"></i>Recent sales</span><span class="mini-muted">Latest 5 completed</span></div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
                             <thead>
@@ -122,7 +122,7 @@ switch ($page_view) {
             </div>
             <div class="col-xl-6">
                 <section class="card h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center">Low-stock parts <span class="mini-muted">At or below reorder level</span></div>
+                    <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Low-stock parts</span><span class="mini-muted">At or below reorder level</span></div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
                             <thead>

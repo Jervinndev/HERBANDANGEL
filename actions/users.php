@@ -1,6 +1,6 @@
 <?php
 // Handles user, branch, and permission actions; role and branch restrictions are checked here and by the router.
-$modulePermissions = ['user_create' => 'users', 'user_toggle' => 'users', 'user_update' => 'users', 'branch_create' => 'branches', 'branch_toggle' => 'branches', 'branch_update' => 'branches', 'permissions_save' => 'permissions'];
+$modulePermissions = ['user_create' => 'users', 'user_toggle' => 'users', 'user_update' => 'users', 'user_delete' => 'users', 'branch_create' => 'branches', 'branch_toggle' => 'branches', 'branch_update' => 'branches', 'permissions_save' => 'permissions'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
@@ -47,6 +47,42 @@ switch ($action) {
             $pdo->prepare('UPDATE users SET is_active=1-is_active WHERE id=?')->execute([$id]);
             log_activity($pdo, 'user_toggled', 'user', (string)$id);
             flash('success', 'User access updated.');
+            break;
+        case 'user_delete':
+            if (!can_manage()) throw new RuntimeException('Only managers may delete user accounts.');
+            $id = post_int('user_id', 1);
+            if ($id === (int)$user['id']) throw new RuntimeException('You cannot delete your own account.');
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT u.name,u.branch_id,r.role_key FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? FOR UPDATE');
+            $stmt->execute([$id]);
+            $target = $stmt->fetch();
+            if (!$target) throw new RuntimeException('User not found.');
+            if ($target['role_key'] === 'super_admin') throw new RuntimeException('Super Admin accounts cannot be deleted.');
+            if (!is_owner() && ((int)$target['branch_id'] !== (int)$user['branch_id'] || !in_array($target['role_key'], ['cashier', 'mechanic'], true))) {
+                throw new RuntimeException('You can only manage cashier and mechanic accounts in your branch.');
+            }
+            $usageStmt = $pdo->prepare(
+                'SELECT
+                    (SELECT COUNT(*) FROM stock_movements WHERE user_id=?) movement_count,
+                    (SELECT COUNT(*) FROM stock_transfers WHERE requested_by=? OR reviewed_by=?) transfer_count,
+                    (SELECT COUNT(*) FROM stock_transfer_history WHERE user_id=?) transfer_history_count,
+                    (SELECT COUNT(*) FROM job_orders WHERE created_by=? OR mechanic_id=?) job_count,
+                    (SELECT COUNT(*) FROM appointments WHERE mechanic_id=?) appointment_count,
+                    (SELECT COUNT(*) FROM transactions WHERE cashier_id=? OR voided_by=?) transaction_count,
+                    (SELECT COUNT(*) FROM credit_payments WHERE received_by=?) payment_count,
+                    (SELECT COUNT(*) FROM activity_logs WHERE user_id=?) activity_count'
+            );
+            $usageStmt->execute([$id, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id]);
+            $usage = $usageStmt->fetch();
+            foreach ($usage as $count) {
+                if ((int)$count > 0) {
+                    throw new RuntimeException('This account has operational or activity history. Deactivate it instead to preserve records.');
+                }
+            }
+            $pdo->prepare('DELETE FROM users WHERE id=?')->execute([$id]);
+            $pdo->commit();
+            log_activity($pdo, 'user_deleted', 'user', (string)$id, $target['name']);
+            flash('success', 'Unused user account deleted.');
             break;
         case 'user_update':
             $id = post_int('user_id', 1);
@@ -99,11 +135,13 @@ switch ($action) {
             flash('success', 'Branch details updated.');
             break;
         case 'permissions_save':
-            if (!is_owner()) throw new RuntimeException('Only the Super Admin can manage role permissions.');
+            if (!can_manage()) throw new RuntimeException('Only an Admin or Super Admin can manage role permissions.');
             $configurableModules = ['inventory','transfers','pos','sales','customers','jobs','services','schedule','reports','users','activity','help'];
             $submitted = $_POST['permissions'] ?? [];
             if (!is_array($submitted)) throw new InvalidArgumentException('Invalid permissions data.');
-            $roleRows = $pdo->query("SELECT id,role_key FROM roles WHERE role_key IN ('admin','cashier','mechanic')")->fetchAll();
+            $roleRows = is_owner()
+                ? $pdo->query("SELECT id,role_key FROM roles WHERE role_key IN ('admin','cashier','mechanic')")->fetchAll()
+                : $pdo->query("SELECT id,role_key FROM roles WHERE role_key IN ('cashier','mechanic')")->fetchAll();
             $permissionStmt = $pdo->prepare(
                 'INSERT INTO role_permissions (role_id,module_key,can_access) VALUES (?,?,?)
                  ON DUPLICATE KEY UPDATE can_access=VALUES(can_access)'
@@ -116,7 +154,9 @@ switch ($action) {
                 }
             }
             $pdo->commit();
-            log_activity($pdo, 'role_permissions_updated', 'role', null, 'Updated Admin, Cashier, and Mechanic module access');
+            log_activity($pdo, 'role_permissions_updated', 'role', null, is_owner()
+                ? 'Updated Admin, Cashier, and Mechanic module access'
+                : 'Updated Cashier and Mechanic module access');
             flash('success', 'Role permissions saved. Users will see the updated modules on their next page load.');
             break;
 }

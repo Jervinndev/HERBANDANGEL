@@ -1,6 +1,6 @@
 <?php
 // Handles appointment actions; role permissions and branch scope are checked here and by the router.
-$modulePermissions = ['appointment_create' => 'schedule', 'appointment_status' => 'schedule'];
+$modulePermissions = ['appointment_create' => 'schedule', 'appointment_status' => 'schedule', 'appointment_delete' => 'schedule'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
@@ -51,5 +51,26 @@ switch ($action) {
             $pdo->prepare('UPDATE appointments SET status=? WHERE id=?')->execute([$status, $id]);
             log_activity($pdo, 'appointment_status_updated', 'appointment', (string)$id, $status);
             flash('success', 'Appointment status updated.');
+            break;
+        case 'appointment_delete':
+            if (!can_manage()) throw new RuntimeException('Only managers may delete appointments.');
+            $id = post_int('appointment_id', 1);
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT branch_id,status,scheduled_at,job_order_id FROM appointments WHERE id=? FOR UPDATE');
+            $stmt->execute([$id]);
+            $appointment = $stmt->fetch();
+            if (!$appointment) throw new RuntimeException('Appointment not found.');
+            if (!is_owner() && (int)$appointment['branch_id'] !== (int)$user['branch_id']) {
+                throw new RuntimeException('This appointment is outside your branch.');
+            }
+            if (!in_array($appointment['status'], ['Scheduled', 'Confirmed'], true)
+                || strtotime($appointment['scheduled_at']) < time()
+                || $appointment['job_order_id'] !== null) {
+                throw new RuntimeException('Only future appointments without a linked job can be deleted. Keep completed or historical records.');
+            }
+            $pdo->prepare('DELETE FROM appointments WHERE id=?')->execute([$id]);
+            $pdo->commit();
+            log_activity($pdo, 'appointment_deleted', 'appointment', (string)$id);
+            flash('success', 'Unused future appointment deleted.');
             break;
 }

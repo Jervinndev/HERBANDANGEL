@@ -1,9 +1,3 @@
-.pos-product-list {
-    max-height: 490px;
-    overflow: auto
-}
-
-
 .pos-product {
     padding: 10px 0;
     border-bottom: 1px solid var(--soft-border);
@@ -40,7 +34,7 @@
 
 .pos-page-header {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 24px;
     margin-bottom: 24px
@@ -49,7 +43,7 @@
 
 .pos-page-header h1 {
     margin: 3px 0 0;
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 700;
     letter-spacing: -.6px
 }
@@ -58,13 +52,13 @@
 .pos-page-header p {
     margin: 5px 0 0;
     color: var(--muted);
-    font-size: 12px
+    font-size: 14px
 }
 
 
 .pos-eyebrow {
     color: var(--green);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 1px
 }
@@ -92,7 +86,7 @@
     border: 0;
     outline: 0;
     color: var(--ink);
-    font-size: 12px;
+    font-size: 14px;
     background: transparent
 }
 
@@ -116,7 +110,7 @@
     border-radius: 5px;
     background: var(--pale-green);
     color: var(--muted);
-    font-size: 9px
+    font-size: 10px
 }
 
 
@@ -139,7 +133,7 @@
 .pos-section-heading h2,
 .pos-orders-header h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700
 }
 
@@ -150,7 +144,7 @@
     border: 0;
     background: transparent;
     color: var(--dark-green);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600
 }
 
@@ -165,7 +159,21 @@
     gap: 8px;
     overflow-x: auto;
     padding: 2px 0 13px;
-    scrollbar-width: thin
+    scrollbar-width: none;
+    -ms-overflow-style: none
+}
+
+.pos-category-list::-webkit-scrollbar {
+    display: none
+}
+
+.main-column[data-pos-page] > .content {
+    scrollbar-width: none;
+    -ms-overflow-style: none
+}
+
+.main-column[data-pos-page] > .content::-webkit-scrollbar {
+    display: none
 }
 
 
@@ -235,7 +243,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 128px;
+    height: 148px;
     overflow: hidden;
     background: var(--white)
 }
@@ -268,7 +276,7 @@
     border-radius: 20px;
     background: var(--amber);
     color: var(--white);
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700
 }
 
@@ -282,7 +290,7 @@
     min-height: 2.6em;
     margin: 0 0 5px;
     overflow: hidden;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.3;
     display: -webkit-box;
@@ -295,7 +303,7 @@
     display: block;
     margin-bottom: 8px;
     color: var(--dark-green);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700
 }
 
@@ -312,7 +320,7 @@
     min-width: 0;
     overflow: hidden;
     color: var(--muted);
-    font-size: 9px;
+    font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap
 }
@@ -328,7 +336,7 @@
     border-radius: 7px;
     background: var(--green);
     color: var(--white);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700
 }
 
@@ -353,7 +361,7 @@
     border: 1px dashed var(--border);
     border-radius: 13px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12px;
     text-align: center
 }
 
@@ -372,8 +380,9 @@
 
 .pos-empty-results strong {
     color: var(--ink);
-    font-size: 12px
+    font-size: 13px
 }
+
 
 
 .pos-orders-panel {
@@ -381,7 +390,6 @@
     border: 1px solid var(--border);
     background: var(--white);
     position: fixed;
-    padding-right: 16px;
 }
 
 
@@ -405,7 +413,7 @@
 
 
 .pos-orders-header h2 {
-    font-size: 12px
+    font-size: 16px
 }
 
 
@@ -416,6 +424,7 @@
     min-height: 0;
     padding: 0 !important;
     overflow-y: auto;
+    width: 100%;
     height: 100%;
 }
 
@@ -432,16 +441,16 @@
 
 .pos-orders-body .form-label {
     margin-bottom: 4px;
-    font-size: 11px
+    font-size: 13px
 }
 
 
 .pos-orders-body .form-control,
 .pos-orders-body .form-select {
-    min-height: 34px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-    font-size: 12px
+    min-height: 40px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 14px
 }
 
 
@@ -478,7 +487,7 @@
     border: 1px dashed var(--border);
     border-radius: 10px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12px;
     text-align: center;
     overflow: visible
 }
@@ -486,7 +495,7 @@
 
 .pos-cart-item {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) 22px;
+    grid-template-columns: 42px minmax(0, 1fr) 24px;
     align-items: center;
     gap: 7px;
     padding: 5px 6px;
@@ -498,8 +507,8 @@
 
 .pos-cart-image {
     display: grid;
-    width: 30px;
-    height: 36px;
+    width: 40px;
+    height: 44px;
     place-items: center;
     overflow: hidden;
     border-radius: 5px;
@@ -531,7 +540,7 @@
 
 .pos-cart-name {
     overflow: hidden;
-    font-size: 10px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap
 }
@@ -539,7 +548,7 @@
 
 .pos-cart-unit-price {
     color: var(--muted);
-    font-size: 9px;
+    font-size: 11px;
     white-space: nowrap
 }
 
@@ -557,8 +566,8 @@
 
 .pos-quantity-button {
     display: grid;
-    width: 21px;
-    height: 21px;
+    width: 25px;
+    height: 25px;
     place-items: center;
     padding: 0;
     border: 1px solid var(--border);
@@ -584,12 +593,12 @@
 
 
 .pos-quantity-input {
-    width: 26px;
+    width: 34px;
     padding: 2px;
     border: 1px solid var(--border);
     border-radius: 5px;
     color: var(--ink);
-    font-size: 10px;
+    font-size: 12px;
     text-align: center
 }
 
@@ -622,9 +631,9 @@
 
 .pos-summary {
     display: grid;
-    gap: 5px;
-    margin-top: 7px;
-    padding: 7px 0;
+    gap: 7px;
+    margin-top: 9px;
+    padding: 9px 0;
     border-top: 1px solid var(--border)
 }
 
@@ -635,18 +644,18 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    font-size: 11px
+    font-size: 13px
 }
 
 
 .pos-summary-row strong {
-    font-size: 11px
+    font-size: 13px
 }
 
 
 .pos-discount-row label {
     margin: 0;
-    font-size: 11px
+    font-size: 13px
 }
 
 
@@ -658,8 +667,8 @@
 
 .pos-discount-input {
     display: flex;
-    width: 118px;
-    flex: 0 0 118px;
+    width: 142px;
+    flex: 0 0 142px;
     gap: 4px
 }
 
@@ -690,14 +699,24 @@
     padding-top: 6px;
     border-top: 1px solid var(--border);
     color: var(--dark-green);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700
 }
 
 
 .pos-summary-total strong {
     color: var(--green);
-    font-size: 16px
+    font-size: 18px
+}
+
+
+.pos-summary-payment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border)
 }
 
 
@@ -728,7 +747,7 @@
 
 
 .pos-payment-amount {
-    flex: 0 1 124px;
+    flex: 1 1 auto;
     min-width: 0
 }
 
@@ -762,7 +781,7 @@
     border-radius: 7px;
     background: transparent;
     color: var(--dark-green);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600
 }
 
@@ -779,7 +798,10 @@
     justify-content: space-between;
     margin-top: 0;
     color: var(--muted);
-    font-size: 11px
+    gap: 8px;
+    padding-bottom: 8px;
+    font-size: 12px;
+    white-space: nowrap
 }
 
 
@@ -805,12 +827,12 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 34px;
+    min-height: 42px;
     border: 0;
     border-radius: 9px;
     background: var(--green);
     color: var(--white);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700
 }
 
@@ -907,8 +929,6 @@
         flex-wrap: wrap
     }
 
-
-    .pos-payment-amount,
     .pos-order-footer {
         flex: 1 1 100%
     }
@@ -1042,7 +1062,7 @@
 
     .pos-product-image {
         height: 100%;
-        min-height: 112px
+        min-height: 124px
     }
 
 

@@ -7,8 +7,23 @@ if (!defined('BASE_PATH')) {
 switch ($page_view) {
     case 'inventory':
         [$scope, $params] = branch_scope('bi.branch_id');
-        $stmt = $pdo->prepare("SELECT bi.branch_id, b.name branch_name, p.*, s.name supplier_name, bi.quantity FROM branch_inventory bi JOIN parts p ON p.id=bi.part_id JOIN branches b ON b.id=bi.branch_id LEFT JOIN suppliers s ON s.id=p.supplier_id WHERE p.is_active=1{$scope} ORDER BY p.name");
-        $stmt->execute($params);
+        $showInactiveParts = can_manage() ? 1 : 0;
+        $stmt = $pdo->prepare("SELECT bi.branch_id, b.name branch_name, p.*, s.name supplier_name, bi.quantity,
+            COALESCE((SELECT SUM(all_stock.quantity) FROM branch_inventory all_stock WHERE all_stock.part_id=p.id),0) total_quantity,
+            NOT EXISTS (SELECT 1 FROM branch_inventory nonzero_stock WHERE nonzero_stock.part_id=p.id AND nonzero_stock.quantity<>0) stock_clear,
+            (NOT EXISTS (SELECT 1 FROM branch_inventory nonzero_stock WHERE nonzero_stock.part_id=p.id AND nonzero_stock.quantity<>0)
+                AND NOT EXISTS (SELECT 1 FROM inventory_batches ib WHERE ib.part_id=p.id)
+                AND NOT EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.part_id=p.id)
+                AND NOT EXISTS (SELECT 1 FROM stock_transfer_items sti WHERE sti.part_id=p.id)
+                AND NOT EXISTS (SELECT 1 FROM job_order_parts jp WHERE jp.part_id=p.id)
+                AND NOT EXISTS (SELECT 1 FROM transaction_details td WHERE td.part_id=p.id)) can_delete
+            FROM branch_inventory bi
+            JOIN parts p ON p.id=bi.part_id
+            JOIN branches b ON b.id=bi.branch_id
+            LEFT JOIN suppliers s ON s.id=p.supplier_id
+            WHERE (p.is_active=1 OR ?=1){$scope}
+            ORDER BY p.name");
+        $stmt->execute(array_merge([$showInactiveParts], $params));
         $parts = $stmt->fetchAll();
         [$movementScope, $movementParams] = branch_scope('sm.branch_id');
         $movementStmt = $pdo->prepare("SELECT sm.*,p.name part_name,p.sku,b.name branch_name,u.name user_name FROM stock_movements sm JOIN parts p ON p.id=sm.part_id JOIN branches b ON b.id=sm.branch_id JOIN users u ON u.id=sm.user_id WHERE 1=1{$movementScope} ORDER BY sm.created_at DESC LIMIT 100");
@@ -18,46 +33,51 @@ switch ($page_view) {
         page_heading(
             'Inventory',
             'Monitor branch stock, record stock movement, and track reorder levels.',
-            can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#partModal">＋ Add part</button>' : ''
+            can_manage()
+                ? '<div class="inventory-heading-actions"><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#stockMovementModal"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Record stock movement</button><button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#partModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add part</button></div>'
+                : ''
         );
         branch_filter($pdo);
 ?>
-        <?php if (can_manage()): ?>
-            <div class="row g-3 mb-3">
-                <div class="col-xl-6">
-                    <section class="card">
-                        <div class="card-header">Record stock movement</div>
-                        <div class="card-body">
-                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="row g-2">
-                                <?= csrf_field() ?><input type="hidden" name="module" value="inventory"><input type="hidden" name="action" value="stock_move"><input type="hidden" name="return_page" value="inventory">
-                                <?php if (is_owner()): ?><div class="col-md-4"><select class="form-select" name="branch_id" required><?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?><option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option><?php endforeach; ?></select></div><?php else: ?><input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>"><?php endif; ?>
-                                <div class="col-md"><select class="form-select" name="part_id" required>
-                                        <option value="">Select part</option><?php foreach ($parts as $part): ?><option value="<?= (int)$part['id'] ?>"><?= e($part['name']) ?> · <?= e($part['branch_name']) ?> (<?= (int)$part['quantity'] ?>)</option><?php endforeach; ?>
-                                    </select></div>
-                                <div class="col-md-3"><select class="form-select" name="movement_type" id="movement-type">
-                                        <option value="IN">Stock in</option>
-                                        <option value="OUT">Stock out</option>
-                                    </select></div>
-                                <div class="col-md-2"><input class="form-control" name="quantity" type="number" min="1" placeholder="Qty" required></div>
-                                <div class="col-md-3"><input class="form-control" name="unit_cost" id="movement-unit-cost" type="number" step=".01" min="0" placeholder="Unit cost" required></div>
-                                <div class="col-md"><input class="form-control" name="notes" maxlength="255" placeholder="Note / reference"></div>
-                                <div class="col-md-auto"><button class="btn btn-primary">Save movement</button></div>
-                            </form>
-                        </div>
-                    </section>
+        <section class="card inventory-table-card">
+            <div class="headingbranchstock">
+                <span class="icon-heading"><i class="bi bi-boxes" aria-hidden="true"></i>Branch stock</span>
+            </div>
+            <div class="card-header inventory-toolbar">
+                <div class="inventory-stock-filters" role="group" aria-label="Filter inventory by stock status">
+                    <button class="btn btn-sm inventory-filter-btn active" type="button" data-stock-filter="all" aria-pressed="true">
+                        All <span class="inventory-filter-count" data-filter-count="all"><?= count($parts) ?></span>
+                    </button>
+                    <button class="btn btn-sm inventory-filter-btn" type="button" data-stock-filter="low-stock" aria-pressed="false">
+                        Low stock <span class="inventory-filter-count" data-filter-count="low-stock">0</span>
+                    </button>
+                    <button class="btn btn-sm inventory-filter-btn" type="button" data-stock-filter="out-of-stock" aria-pressed="false">
+                        Out of stock <span class="inventory-filter-count" data-filter-count="out-of-stock">0</span>
+                    </button>
+                    <button class="btn btn-sm inventory-filter-btn" type="button" data-stock-filter="in-stock" aria-pressed="false">
+                        In stock <span class="inventory-filter-count" data-filter-count="in-stock">0</span>
+                    </button>
+                    <?php if (can_manage()): ?>
+                        <button class="btn btn-sm inventory-filter-btn" type="button" data-stock-filter="inactive" aria-pressed="false">
+                            Inactive <span class="inventory-filter-count" data-filter-count="inactive">0</span>
+                        </button>
+                    <?php endif; ?>
                 </div>
-                <div class="col-xl-6">
-                    <section class="card">
-                        <div class="card-header">Add or update part details</div>
-                        <div class="card-body">
-                            <p class="mini-muted mb-0">Use “Add part” to create a catalog item. Stock levels are managed separately per branch.</p>
-                        </div>
-                    </section>
+                <div class="input-group inventory-search-group dropdown">
+                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                    <input class="form-control inv-stock-search" placeholder="Search part, SKU, or barcode" aria-label="Search branch inventory by part name, SKU, or barcode" data-table-search autofocus>
+                    <button class="btn btn-outline-secondary dropdown-toggle inventory-sort-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Sort inventory" title="Sort inventory">
+                        <i class="bi bi-sliders2" aria-hidden="true"></i><span class="inventory-sort-label">Sort</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end inventory-sort-menu">
+                        <li><h6 class="dropdown-header">Sort inventory</h6></li>
+                        <li><button class="dropdown-item active" type="button" data-inventory-sort="name-asc" aria-pressed="true">Name: A to Z</button></li>
+                        <li><button class="dropdown-item" type="button" data-inventory-sort="name-desc" aria-pressed="false">Name: Z to A</button></li>
+                        <li><button class="dropdown-item" type="button" data-inventory-sort="stock-asc" aria-pressed="false">Lowest stock</button></li>
+                        <li><button class="dropdown-item" type="button" data-inventory-sort="stock-desc" aria-pressed="false">Highest stock</button></li>
+                    </ul>
                 </div>
             </div>
-        <?php endif; ?>
-        <section class="card inventory-table-card">
-            <div class="card-header d-flex justify-content-between align-items-center"><span>Branch stock</span><input class="form-control inv-stock-search" placeholder="Search inventory…" data-table-search></div>
             <div class="table-responsive inventory-table-wrap">
                 <table class="table table-striped table-hover inventory-table inventory-stock-table">
                     <thead>
@@ -76,7 +96,9 @@ switch ($page_view) {
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($parts as $part): ?><tr data-search-row>
+                        <?php foreach ($parts as $part): ?>
+                            <?php $stockFilterStatus = !(int)$part['is_active'] ? 'inactive' : ((int)$part['quantity'] === 0 ? 'out-of-stock' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? 'low-stock' : 'in-stock')); ?>
+                            <tr data-search-row data-stock-status="<?= e($stockFilterStatus) ?>" data-stock-quantity="<?= (int)$part['quantity'] ?>">
                                 <td>
                                     <?php if (!empty($part['image_path'])): ?>
                                         <img class="inv-part-image inv-part-image-compact" src="<?= e(BASE_URL) ?>/<?= e($part['image_path']) ?>" alt="<?= e($part['name']) ?>">
@@ -92,17 +114,31 @@ switch ($page_view) {
                                 <td><?= money($part['unit_cost']) ?></td>
                                 <td><?= money($part['selling_price']) ?></td>
                                 <td><?= (int)$part['quantity'] ?> <small class="text-muted">/ reorder <?= (int)$part['reorder_level'] ?></small></td>
-                                <td><?= (int)$part['quantity'] === 0 ? '<span class="badge badge-soft-red">Out of stock</span>' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? '<span class="badge badge-soft-amber">Low stock</span>' : '<span class="badge badge-soft-green">In stock</span>') ?></td>
+                                <td><?php if (!(int)$part['is_active']): ?><span class="badge badge-soft-red">Inactive</span><?php else: ?><?= (int)$part['quantity'] === 0 ? '<span class="badge badge-soft-red">Out of stock</span>' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? '<span class="badge badge-soft-amber">Low stock</span>' : '<span class="badge badge-soft-green">In stock</span>') ?><?php endif; ?></td>
                                 <td class="table-actions">
                                     <div class="d-flex flex-wrap gap-1">
                                         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#partDetails-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">View</button>
-                                        <?php if (can_manage()): ?>
+                                        <?php if (can_manage() && (int)$part['is_active'] === 1): ?>
                                             <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#partEdit-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">Edit</button>
+                                        <?php endif; ?>
+                                        <?php if (can_manage() && (int)$part['can_delete'] === 1): ?>
+                                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this unused part? This cannot be undone."><?= csrf_field() ?><input type="hidden" name="module" value="inventory"><input type="hidden" name="action" value="part_delete"><input type="hidden" name="part_id" value="<?= (int)$part['id'] ?>"><input type="hidden" name="return_page" value="inventory"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
+                                        <?php elseif (can_manage() && (int)$part['is_active'] === 1 && (int)$part['stock_clear'] === 1): ?>
+                                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Deactivate this part? Its stock and history will be kept."><?= csrf_field() ?><input type="hidden" name="module" value="inventory"><input type="hidden" name="action" value="part_toggle"><input type="hidden" name="part_id" value="<?= (int)$part['id'] ?>"><input type="hidden" name="return_page" value="inventory"><button class="btn btn-sm btn-outline-secondary" type="submit">Deactivate</button></form>
+                                        <?php elseif (can_manage() && (int)$part['is_active'] === 0): ?>
+                                            <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="inventory"><input type="hidden" name="action" value="part_toggle"><input type="hidden" name="part_id" value="<?= (int)$part['id'] ?>"><input type="hidden" name="return_page" value="inventory"><button class="btn btn-sm btn-outline-success" type="submit">Activate</button></form>
+                                        <?php elseif (can_manage()): ?>
+                                            <span class="mini-muted align-self-center">Stock/history kept</span>
                                         <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
-                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                        <?php if ($parts): ?>
+                            <tr data-no-results hidden>
+                                <td colspan="11"><div class="empty-state"><b>No matching parts</b>Try another search or stock filter.</div></td>
+                            </tr>
+                        <?php endif; ?>
                         <?php if (!$parts): ?><tr>
                                 <td colspan="11">
                                     <div class="empty-state"><b>No inventory records</b>Import the sample database or add parts to get started.</div>
@@ -131,21 +167,36 @@ switch ($page_view) {
                                 <?php endif; ?>
                                 <div class="<?= !empty($part['image_path']) ? 'col-md-8' : 'col-12' ?>">
                                     <dl class="row mb-0">
-                                        <dt class="col-sm-4">Part ID</dt><dd class="col-sm-8"><?= (int)$part['id'] ?></dd>
-                                        <dt class="col-sm-4">Part name</dt><dd class="col-sm-8"><?= e($part['name']) ?></dd>
-                                        <dt class="col-sm-4">SKU</dt><dd class="col-sm-8"><?= e($part['sku']) ?></dd>
-                                        <dt class="col-sm-4">Barcode</dt><dd class="col-sm-8"><?= e($part['barcode'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Category</dt><dd class="col-sm-8"><?= e($part['category']) ?></dd>
-                                        <dt class="col-sm-4">Brand</dt><dd class="col-sm-8"><?= e($part['brand'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Supplier</dt><dd class="col-sm-8"><?= e($part['supplier_name'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Branch</dt><dd class="col-sm-8"><?= e($part['branch_name']) ?></dd>
-                                        <dt class="col-sm-4">Unit cost</dt><dd class="col-sm-8"><?= money($part['unit_cost']) ?></dd>
-                                        <dt class="col-sm-4">Selling price</dt><dd class="col-sm-8"><?= money($part['selling_price']) ?></dd>
-                                        <dt class="col-sm-4">Quantity</dt><dd class="col-sm-8"><?= (int)$part['quantity'] ?></dd>
-                                        <dt class="col-sm-4">Reorder level</dt><dd class="col-sm-8"><?= (int)$part['reorder_level'] ?></dd>
-                                        <dt class="col-sm-4">Status</dt><dd class="col-sm-8"><?= (int)$part['is_active'] === 1 ? 'Active' : 'Inactive' ?></dd>
-                                        <dt class="col-sm-4">Created</dt><dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['created_at']))) ?></dd>
-                                        <dt class="col-sm-4">Last updated</dt><dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['updated_at']))) ?></dd>
+                                        <dt class="col-sm-4">Part ID</dt>
+                                        <dd class="col-sm-8"><?= (int)$part['id'] ?></dd>
+                                        <dt class="col-sm-4">Part name</dt>
+                                        <dd class="col-sm-8"><?= e($part['name']) ?></dd>
+                                        <dt class="col-sm-4">SKU</dt>
+                                        <dd class="col-sm-8"><?= e($part['sku']) ?></dd>
+                                        <dt class="col-sm-4">Barcode</dt>
+                                        <dd class="col-sm-8"><?= e($part['barcode'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Category</dt>
+                                        <dd class="col-sm-8"><?= e($part['category']) ?></dd>
+                                        <dt class="col-sm-4">Brand</dt>
+                                        <dd class="col-sm-8"><?= e($part['brand'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Supplier</dt>
+                                        <dd class="col-sm-8"><?= e($part['supplier_name'] ?: '—') ?></dd>
+                                        <dt class="col-sm-4">Branch</dt>
+                                        <dd class="col-sm-8"><?= e($part['branch_name']) ?></dd>
+                                        <dt class="col-sm-4">Unit cost</dt>
+                                        <dd class="col-sm-8"><?= money($part['unit_cost']) ?></dd>
+                                        <dt class="col-sm-4">Selling price</dt>
+                                        <dd class="col-sm-8"><?= money($part['selling_price']) ?></dd>
+                                        <dt class="col-sm-4">Quantity</dt>
+                                        <dd class="col-sm-8"><?= (int)$part['quantity'] ?></dd>
+                                        <dt class="col-sm-4">Reorder level</dt>
+                                        <dd class="col-sm-8"><?= (int)$part['reorder_level'] ?></dd>
+                                        <dt class="col-sm-4">Status</dt>
+                                        <dd class="col-sm-8"><?= (int)$part['is_active'] === 1 ? 'Active' : 'Inactive' ?></dd>
+                                        <dt class="col-sm-4">Created</dt>
+                                        <dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['created_at']))) ?></dd>
+                                        <dt class="col-sm-4">Last updated</dt>
+                                        <dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['updated_at']))) ?></dd>
                                     </dl>
                                 </div>
                             </div>
@@ -214,7 +265,7 @@ switch ($page_view) {
             <?php endif; ?>
         <?php endforeach; ?>
         <section class="card mt-3 inventory-table-card">
-            <div class="card-header">Recent stock movement log <span class="mini-muted">(latest 100)</span></div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-clock-history" aria-hidden="true"></i>Recent stock movement log</span> <span class="mini-muted">(latest 100 · retained for audit)</span></div>
             <div class="table-responsive inventory-table-wrap">
                 <table class="table table-striped table-hover inventory-table inventory-movement-table">
                     <thead>
@@ -244,6 +295,73 @@ switch ($page_view) {
             </div>
         </section>
         <?php if (can_manage()): ?>
+            <div class="modal fade" id="stockMovementModal" tabindex="-1" aria-labelledby="stockMovementModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                    <div class="modal-content">
+                        <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                            <div class="modal-header">
+                                <div>
+                                    <h5 class="modal-title" id="stockMovementModalTitle">Record stock movement</h5>
+                                    <p class="mini-muted mb-0">Add stock or record stock used by this branch.</p>
+                                </div>
+                                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body row g-3">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="module" value="inventory">
+                                <input type="hidden" name="action" value="stock_move">
+                                <input type="hidden" name="return_page" value="inventory">
+                                <?php if (is_owner()): ?>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="movement-branch">Branch</label>
+                                        <select class="form-select" name="branch_id" id="movement-branch" required>
+                                            <?php foreach ($pdo->query('SELECT id,name FROM branches WHERE is_active=1')->fetchAll() as $b): ?>
+                                                <option value="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php else: ?>
+                                    <input type="hidden" name="branch_id" value="<?= (int)$user['branch_id'] ?>">
+                                <?php endif; ?>
+                                <div class="<?= is_owner() ? 'col-md-8' : 'col-12' ?>">
+                                    <label class="form-label" for="movement-part">Part</label>
+                                    <select class="form-select" name="part_id" id="movement-part" required>
+                                        <option value="">Select part</option>
+                                        <?php foreach ($parts as $part): ?>
+                                            <?php if ((int)$part['is_active'] === 1): ?>
+                                                <option value="<?= (int)$part['id'] ?>"><?= e($part['name']) ?> · <?= e($part['branch_name']) ?> (<?= (int)$part['quantity'] ?>)</option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="movement-type">Movement type</label>
+                                    <select class="form-select" name="movement_type" id="movement-type">
+                                        <option value="IN">Stock in</option>
+                                        <option value="OUT">Stock out</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="movement-quantity">Quantity</label>
+                                    <input class="form-control" name="quantity" id="movement-quantity" type="number" min="1" placeholder="Enter quantity" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="movement-unit-cost">Unit cost</label>
+                                    <input class="form-control" name="unit_cost" id="movement-unit-cost" type="number" step=".01" min="0" placeholder="0.00" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="movement-notes">Note / reference <span class="text-muted">(optional)</span></label>
+                                    <input class="form-control" name="notes" id="movement-notes" maxlength="255" placeholder="Add a note or reference">
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save movement</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
             <div class="modal fade" id="partModal" tabindex="-1">
                 <div class="modal-dialog">
                     <div class="modal-content">

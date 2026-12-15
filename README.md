@@ -9,9 +9,11 @@ Branch-aware inventory and service management built with PHP 8+, PDO, MySQL, Boo
 
 ## Install on XAMPP
 
+For Hostinger deployment, follow [HOSTINGER-DEPLOYMENT.md](./HOSTINGER-DEPLOYMENT.md).
+
 1. Copy the project folder to `C:\xampp\htdocs\HERBANDANGE MOTORSHOP`.
 2. Start **Apache** and **MySQL** from the XAMPP Control Panel.
-3. Open `http://localhost/phpmyadmin`, select **Import**, choose `database/schema.sql`, and run it. The script creates and seeds the `ham_motorshop` database. **Importing it again drops/recreates the application tables.**
+3. Open `http://localhost/phpmyadmin`, select **Import**, choose `database/schema.sql`, and run it. The script creates the `ham_motorshop` database with the required branches, roles, permissions, and demo users; inventory and other business records start empty. **Importing it again drops/recreates the application tables.**
 4. If your local MySQL settings differ from the defaults, update `config/config.php` or set `HAM_DB_HOST`, `HAM_DB_PORT`, `HAM_DB_NAME`, `HAM_DB_USER`, and `HAM_DB_PASS` in the PHP/Apache environment.
 5. Open `http://localhost/HERBANDANGE%20MOTORSHOP/login.php`.
 
@@ -45,6 +47,8 @@ The included demo password for all demo users is `password`. Change these passwo
 - Prepared PDO statements, HTML output escaping, server-side authorization, and transaction boundaries protect data changes.
 - Password reset messages use PHP `mail()`. Configure and verify the PHP mail transport in XAMPP (`php.ini` SMTP/sendmail settings) before relying on password recovery. Set `HAM_BASE_URL` to the exact public application URL for production reset links. Reset links expire in one hour.
 - CSV downloads open in Excel. The print-friendly reports can be printed or saved as PDF from the browser’s print dialog.
+- A Bluetooth barcode scanner that works as a keyboard can scan into the focused POS or inventory search field. POS scans add an exact barcode/SKU match to the order; inventory scans filter the branch stock list but do not change stock. Stock changes still require a stock movement.
+- Pair a Bluetooth receipt printer with the cashier device and select it in the browser's print dialog. The app uses standard browser printing and does not connect directly to Bluetooth devices.
 - Configure regular encrypted database backups. Treat the provided sample data and credentials as development-only.
 
 ## Project map

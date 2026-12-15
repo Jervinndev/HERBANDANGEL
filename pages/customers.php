@@ -8,14 +8,29 @@ switch ($page_view) {
     case 'customers':
     case 'credits':
         $customers = $page_view === 'customers'
-            ? $pdo->query('SELECT c.*,COUNT(DISTINCT m.id) motorcycle_count FROM customers c LEFT JOIN motorcycles m ON m.customer_id=c.id GROUP BY c.id ORDER BY c.name')->fetchAll()
+            ? $pdo->query("SELECT c.*,
+                (SELECT COUNT(*) FROM motorcycles m WHERE m.customer_id=c.id) motorcycle_count,
+                (NOT EXISTS (SELECT 1 FROM job_orders j WHERE j.customer_id=c.id)
+                    AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.customer_id=c.id)
+                    AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.customer_id=c.id)
+                    AND NOT EXISTS (SELECT 1 FROM credits cr WHERE cr.customer_id=c.id)
+                    AND NOT EXISTS (SELECT 1 FROM motorcycles cm JOIN job_orders cj ON cj.motorcycle_id=cm.id WHERE cm.customer_id=c.id)
+                    AND NOT EXISTS (SELECT 1 FROM motorcycles cm JOIN appointments ca ON ca.motorcycle_id=cm.id WHERE cm.customer_id=c.id)) can_delete
+                FROM customers c
+                ORDER BY c.name")->fetchAll()
             : [];
         [$creditScope, $creditParams] = is_owner() ? ['', []] : [' AND t.branch_id=?', [(int)$user['branch_id']]];
         $creditsStmt = $pdo->prepare("SELECT cr.*,c.name customer,c.phone,t.receipt_no FROM credits cr JOIN customers c ON c.id=cr.customer_id JOIN transactions t ON t.id=cr.transaction_id WHERE cr.balance>0{$creditScope} ORDER BY cr.due_date");
         $creditsStmt->execute($creditParams);
         $credits = $creditsStmt->fetchAll();
         $motorcycles = $page_view === 'customers'
-            ? $pdo->query('SELECT m.*,c.name customer FROM motorcycles m JOIN customers c ON c.id=m.customer_id ORDER BY m.id DESC LIMIT 100')->fetchAll()
+            ? $pdo->query("SELECT m.*,c.name customer,
+                (NOT EXISTS (SELECT 1 FROM job_orders j WHERE j.motorcycle_id=m.id)
+                    AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.motorcycle_id=m.id)) can_delete
+                FROM motorcycles m
+                JOIN customers c ON c.id=m.customer_id
+                ORDER BY m.id DESC
+                LIMIT 100")->fetchAll()
             : [];
         $rolePages = $page_access[$user['role_key'] ?? ''] ?? [];
         $creditReturnPage = in_array('credits', $rolePages, true) ? 'credits' : 'customers';
@@ -29,7 +44,7 @@ switch ($page_view) {
             <?php if ($page_view === 'customers'): ?>
             <div class="col-xl-7">
                 <section class="card h-100">
-                    <div class="card-header">Customer directory</div>
+                    <div class="card-header"><span class="icon-heading"><i class="bi bi-people" aria-hidden="true"></i>Customer directory</span></div>
                     <div class="table-responsive">
                         <table class="table table-striped">
                             <thead>
@@ -39,6 +54,7 @@ switch ($page_view) {
                                     <th>Email</th>
                                     <th>Motorcycles</th>
                                     <th>Added</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -48,9 +64,10 @@ switch ($page_view) {
                                         <td><?= e($customer['email'] ?? '—') ?></td>
                                         <td><?= (int)$customer['motorcycle_count'] ?></td>
                                         <td><?= e(date('M j, Y', strtotime($customer['created_at']))) ?></td>
+                                        <td class="table-actions"><?php if (can_manage() && (int)$customer['can_delete'] === 1): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this unused customer and their unlinked motorcycles? This cannot be undone."><?= csrf_field() ?><input type="hidden" name="module" value="customers"><input type="hidden" name="action" value="customer_delete"><input type="hidden" name="customer_id" value="<?= (int)$customer['id'] ?>"><input type="hidden" name="return_page" value="customers"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php elseif (can_manage()): ?><span class="mini-muted">History kept</span><?php endif; ?></td>
                                     </tr><?php endforeach;
                                         if (!$customers): ?><tr>
-                                        <td colspan="5">
+                                        <td colspan="6">
                                             <div class="empty-state">No customers yet.</div>
                                         </td>
                                     </tr><?php endif; ?>
@@ -62,7 +79,7 @@ switch ($page_view) {
             <?php endif; ?>
             <div class="<?= $page_view === 'credits' ? 'col-12' : 'col-xl-5' ?>">
                 <section class="card h-100">
-                    <div class="card-header">Outstanding customer credit</div>
+                    <div class="card-header"><span class="icon-heading"><i class="bi bi-credit-card" aria-hidden="true"></i>Outstanding customer credit</span></div>
                     <div class="table-responsive">
                         <table class="table">
                             <thead>
@@ -107,7 +124,7 @@ switch ($page_view) {
         </div>
         <?php if ($page_view === 'customers'): ?>
         <section class="card mb-3">
-            <div class="card-header">Linked motorcycles</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-bicycle" aria-hidden="true"></i>Linked motorcycles</span></div>
             <div class="table-responsive">
                 <table class="table">
                     <thead>
@@ -117,6 +134,7 @@ switch ($page_view) {
                             <th>Year</th>
                             <th>Customer</th>
                             <th>Service history</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody><?php foreach ($motorcycles as $m): ?><tr>
@@ -125,6 +143,7 @@ switch ($page_view) {
                                 <td><?= e($m['year'] ?: '—') ?></td>
                                 <td><?= e($m['customer']) ?></td>
                                 <td><?php if (in_array('jobs', $rolePages, true)): ?><a href="<?= e(BASE_URL) ?>/index.php?page=jobs&amp;motorcycle_id=<?= (int)$m['id'] ?>">View jobs</a><?php endif; ?></td>
+                                <td class="table-actions"><?php if (can_manage() && (int)$m['can_delete'] === 1): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this motorcycle? This cannot be undone."><?= csrf_field() ?><input type="hidden" name="module" value="customers"><input type="hidden" name="action" value="motorcycle_delete"><input type="hidden" name="motorcycle_id" value="<?= (int)$m['id'] ?>"><input type="hidden" name="return_page" value="customers"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php elseif (can_manage()): ?><span class="mini-muted">History kept</span><?php endif; ?></td>
                             </tr><?php endforeach; ?></tbody>
                 </table>
             </div>

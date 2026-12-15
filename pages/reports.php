@@ -23,11 +23,11 @@ switch ($page_view) {
         $stockRows = $stock->fetchAll();
         page_heading('Reports', 'Review branch performance, inventory levels, and repair workload. Export as Excel CSV or print to PDF.');
         branch_filter($pdo);
-    ?><div class="row g-3 mb-3"><?php foreach ([['Today', money($salesSummary['today'])], ['This week', money($salesSummary['week'])], ['This month', money($salesSummary['month'])]] as [$label, $value]): ?><div class="col-md-4"><section class="card metric-card"><div class="metric-label"><?= e($label) ?> sales</div><div class="metric-value"><?= e($value) ?></div></section></div><?php endforeach; ?></div>
-        <div class="row g-3 mb-3"><?php foreach (['sales' => 'Sales by day', 'stock' => 'Stock report', 'jobs' => 'Job order report'] as $key => $label): ?><div class="col-md-4">
+    ?>    <div class="row g-3 mb-3"><?php foreach ([['Today', money($salesSummary['today']), 'bi-calendar-day'], ['This week', money($salesSummary['week']), 'bi-calendar-week'], ['This month', money($salesSummary['month']), 'bi-calendar-month']] as [$label, $value, $icon]): ?><div class="col-md-4"><section class="card metric-card"><span class="metric-icon"><i class="bi <?= e($icon) ?>" aria-hidden="true"></i></span><div class="metric-label"><?= e($label) ?> sales</div><div class="metric-value"><?= e($value) ?></div></section></div><?php endforeach; ?></div>
+    <div class="row g-3 mb-3"><?php foreach (['sales' => ['Sales by day', 'bi-graph-up-arrow'], 'stock' => ['Stock report', 'bi-box-seam'], 'jobs' => ['Job order report', 'bi-wrench-adjustable']] as $key => [$label, $icon]): ?><div class="col-md-4">
                     <section class="card">
                         <div class="card-body">
-                            <div class="section-title"><?= e($label) ?></div>
+                        <div class="section-title icon-heading"><i class="bi <?= e($icon) ?>" aria-hidden="true"></i><?= e($label) ?></div>
                             <p class="mini-muted">Includes your permitted branch scope.</p><a class="btn btn-outline-primary" href="<?= e(BASE_URL) ?>/index.php?report=export&amp;type=<?= e($key) ?><?= !empty($_GET['branch_id']) ? '&branch_id=' . (int)$_GET['branch_id'] : '' ?>">Download Excel CSV</a> <a class="btn btn-sm btn-outline-secondary" target="_blank" href="<?= e(BASE_URL) ?>/index.php?report=pdf&amp;type=<?= e($key) ?><?= !empty($_GET['branch_id']) ? '&branch_id=' . (int)$_GET['branch_id'] : '' ?>">Print / PDF</a>
                         </div>
                     </section>
@@ -35,7 +35,7 @@ switch ($page_view) {
         <div class="row g-3">
             <div class="col-xl-6">
                 <section class="card">
-                    <div class="card-header">Sales · last 30 days</div>
+                    <div class="card-header"><span class="icon-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Sales · last 30 days</span></div>
                     <div class="table-responsive">
                         <table class="table">
                             <thead>
@@ -59,7 +59,7 @@ switch ($page_view) {
             </div>
             <div class="col-xl-6">
                 <section class="card">
-                    <div class="card-header">Inventory snapshot</div>
+                    <div class="card-header"><span class="icon-heading"><i class="bi bi-boxes" aria-hidden="true"></i>Inventory snapshot</span></div>
                     <div class="table-responsive">
                         <table class="table">
                             <thead>

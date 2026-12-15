@@ -50,6 +50,13 @@ if (!defined('BASE_PATH')) {
                         </div>
                         <div class="pos-summary-row pos-summary-discount"><span>Discount amount</span><strong id="cart-discount">−₱0.00</strong></div>
                         <div class="pos-summary-row pos-summary-total"><span>Total Amount</span><strong id="cart-total">₱0.00</strong></div>
+                        <div class="pos-summary-payment">
+                            <div class="pos-payment-amount">
+                                <label class="form-label" for="amount-paid"><span data-amount-label>Amount received</span></label>
+                                <input id="amount-paid" class="form-control" type="number" name="amount_paid" min="0" step="0.01" value="0" inputmode="decimal" required>
+                            </div>
+                            <div class="pos-change-row" id="pos-change-row"><span>Change</span><strong id="cart-change">₱0.00</strong></div>
+                        </div>
                     </div>
 
                 </section>
@@ -61,17 +68,12 @@ if (!defined('BASE_PATH')) {
                         <button type="button" role="tab" aria-selected="false" data-payment-choice="Credit">Customer credit</button>
                     </div>
                     <div class="pos-payment-controls">
-                        <div class="pos-payment-amount">
-                            <label class="form-label" for="amount-paid"><span data-amount-label>Amount received</span></label>
-                            <input id="amount-paid" class="form-control" type="number" name="amount_paid" min="0" step="0.01" value="0" inputmode="decimal" required>
-                        </div>
                         <div class="pos-order-footer">
                             <button class="pos-complete-button" id="complete-sale" type="submit" disabled>
                                 Complete Sale <i class="bi bi-arrow-right" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>
-                    <div class="pos-change-row" id="pos-change-row"><span>Change</span><strong id="cart-change">₱0.00</strong></div>
                     <div class="pos-credit-fields" id="pos-credit-fields" hidden>
                         <label class="form-label" for="due-date">Credit due date</label>
                         <input class="form-control" type="date" name="due_date" id="due-date" min="<?= date('Y-m-d') ?>" disabled>

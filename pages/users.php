@@ -6,9 +6,18 @@ if (!defined('BASE_PATH')) {
 // Renders the users page; access is checked by the index router (roles permitted to access each included admin page).
 switch ($page_view) {
     case 'users':
-        if (is_owner())         $users = $pdo->query('SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id ORDER BY u.name')->fetchAll();
+        $userDeleteCheck = "r.role_key <> 'super_admin'
+            AND NOT EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.user_id=u.id)
+            AND NOT EXISTS (SELECT 1 FROM stock_transfers st WHERE st.requested_by=u.id OR st.reviewed_by=u.id)
+            AND NOT EXISTS (SELECT 1 FROM stock_transfer_history sth WHERE sth.user_id=u.id)
+            AND NOT EXISTS (SELECT 1 FROM job_orders j WHERE j.created_by=u.id OR j.mechanic_id=u.id)
+            AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.mechanic_id=u.id)
+            AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.cashier_id=u.id OR t.voided_by=u.id)
+            AND NOT EXISTS (SELECT 1 FROM credit_payments cp WHERE cp.received_by=u.id)
+            AND NOT EXISTS (SELECT 1 FROM activity_logs al WHERE al.user_id=u.id)";
+        if (is_owner()) $users = $pdo->query("SELECT u.*,r.name role_name,r.role_key,b.name branch_name,({$userDeleteCheck}) can_delete FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id ORDER BY u.name")->fetchAll();
         else {
-            $stmt = $pdo->prepare("SELECT u.*,r.name role_name,r.role_key,b.name branch_name FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE u.branch_id=? AND r.role_key IN ('cashier','mechanic') ORDER BY u.name");
+            $stmt = $pdo->prepare("SELECT u.*,r.name role_name,r.role_key,b.name branch_name,({$userDeleteCheck}) can_delete FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN branches b ON b.id=u.branch_id WHERE u.branch_id=? AND r.role_key IN ('cashier','mechanic') ORDER BY u.name");
             $stmt->execute([(int)$user['branch_id']]);
             $users = $stmt->fetchAll();
         }
@@ -40,7 +49,10 @@ switch ($page_view) {
                                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editUser<?= (int)$u['id'] ?>">Edit</button>
                                         <?php endif; ?>
                                         <?php if ((int)$u['id'] !== (int)$user['id'] && (is_owner() || (int)$u['branch_id'] === (int)$user['branch_id'] && in_array($u['role_key'], ['cashier', 'mechanic'], true))): ?>
-                                            <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form>
+                                            <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_toggle"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><button class="btn btn-sm btn-outline-secondary" type="submit" <?= (int)$u['is_active'] === 1 ? 'data-confirm="Deactivate this account? Its records will be kept."' : '' ?>><?= (int)$u['is_active'] === 1 ? 'Deactivate' : 'Activate' ?></button></form>
+                                        <?php endif; ?>
+                                        <?php if (can_manage() && (int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1): ?>
+                                            <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="user_delete"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="return_page" value="users"><?= csrf_field() ?><button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Permanently delete this unused account?">Delete</button></form>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -98,7 +110,7 @@ switch ($page_view) {
                                 <td class="table-actions">
                                     <div class="d-flex flex-wrap gap-1">
                                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBranch<?= (int)$b['id'] ?>">Edit</button>
-                                        <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form>
+                                        <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary" type="submit" <?= (int)$b['is_active'] === 1 ? 'data-confirm="Deactivate this branch? Its inventory and history will be kept."' : '' ?>><?= (int)$b['is_active'] === 1 ? 'Deactivate' : 'Activate' ?></button></form>
                                     </div>
                                 </td>
                             </tr><?php endforeach; ?></tbody>
@@ -155,7 +167,9 @@ switch ($page_view) {
             </div>
         </section><?php break;
                 case 'permissions':
-                    $roleRows = $pdo->query("SELECT id,role_key,name FROM roles WHERE role_key IN ('admin','cashier','mechanic') ORDER BY id")->fetchAll();
+                    $roleRows = is_owner()
+                        ? $pdo->query("SELECT id,role_key,name FROM roles WHERE role_key IN ('admin','cashier','mechanic') ORDER BY id")->fetchAll()
+                        : $pdo->query("SELECT id,role_key,name FROM roles WHERE role_key IN ('cashier','mechanic') ORDER BY id")->fetchAll();
                     $permissionRows = $pdo->query('SELECT role_id,module_key,can_access FROM role_permissions')->fetchAll();
                     $permissionMap = [];
                     foreach ($permissionRows as $permissionRow) {
@@ -175,11 +189,13 @@ switch ($page_view) {
                         'activity' => 'Activity log',
                         'help' => 'Help & FAQ',
                     ];
-                    page_heading('Role permissions', 'Choose which application modules Admin, Cashier, and Mechanic accounts can open. Super Admin access is always unrestricted.');
+                    page_heading('Settings', is_owner()
+                        ? 'Manage module access for Admin, Cashier, and Mechanic accounts.'
+                        : 'Manage module access for Cashier and Mechanic accounts.');
                     ?>
         <section class="card">
-            <div class="card-header">Module access by role</div>
-            <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="permissions_save"><input type="hidden" name="return_page" value="users">
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-shield-lock" aria-hidden="true"></i>Role access controls</span></div>
+            <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="permissions_save"><input type="hidden" name="return_page" value="settings">
                 <div class="table-responsive">
                     <table class="table table-striped">
                         <thead>
@@ -199,7 +215,7 @@ switch ($page_view) {
                         </tbody>
                     </table>
                 </div>
-                <div class="card-body d-flex justify-content-between align-items-center"><span class="mini-muted">Branch scope and privileged actions remain enforced on the server.</span><button class="btn btn-primary">Save permissions</button></div>
+                <div class="card-body d-flex justify-content-between align-items-center"><span class="mini-muted">Role access changes apply across branches; branch scope and privileged actions remain enforced on the server.</span><button class="btn btn-primary">Save permissions</button></div>
             </form>
         </section><?php break;
 }

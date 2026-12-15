@@ -1,6 +1,34 @@
-
-
 .dashboard-chart-wrap {
     height: 260px;
     position: relative
+}
+
+.card.metric-card {
+    height: 150px;
+}
+
+.metric-card-today-sales {
+    border-color: var(--green);
+    background: var(--green);
+    color: #fff;
+}
+
+.metric-card-today-sales::after {
+    border-color: rgb(255 255 255 / 14%);
+}
+
+.card.metric-card .metric-note {
+    margin-top: 2rem;
+}
+
+.metric-card-today-sales .metric-label,
+.metric-card-today-sales .metric-value,
+.metric-card-today-sales .metric-note,
+.metric-card-today-sales .metric-icon {
+    color: #fff;
+}
+
+.metric-card-today-sales .metric-label,
+.metric-card-today-sales .metric-note {
+    color: rgb(255 255 255 / 84%);
 }
