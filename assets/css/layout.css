@@ -108,12 +108,12 @@
 
 
 .content {
-    padding: 16px 16px;
+    padding: 22px 24px;
     flex: 1;
     width: 100%;
     max-width: 1600px;
     margin: 0 auto;
-    background-color: #f3f3f3;
+    background-color: var(--page-background);
 }
 
 
@@ -142,7 +142,7 @@
 
 
 @media (max-width: 991.98px) {
-    .role-app .main-column > .topbar {
+    .role-app .main-column>.topbar {
         display: flex;
         flex: 0 0 76px;
     }
@@ -198,6 +198,190 @@
 
     .app-footer {
         font-size: 10px
+    }
+}
+
+/* Controls shared by all routed page headings. */
+.page-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex: none;
+}
+
+.page-heading-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.page-heading-tool {
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: #fff;
+    color: #475569;
+    font-size: 17px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.page-heading-tool:hover,
+.page-heading-tool:focus-visible {
+    color: var(--dark-green);
+    border-color: #A7D7B5;
+    box-shadow: 0 0 0 3px rgb(22 163 74 / 9%);
+}
+
+.notification-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: #DC2626;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.notification-menu {
+    width: 340px;
+    max-width: calc(100vw - 24px);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
+}
+
+.notification-menu-heading {
+    min-height: 48px;
+    padding: 13px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--soft-border);
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.notification-menu-heading span {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.notification-item {
+    min-height: 68px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    border-bottom: 1px solid var(--soft-border);
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.notification-item:last-child {
+    border-bottom: 0;
+}
+
+.notification-item:hover {
+    background: var(--soft-surface);
+    color: var(--dark-green);
+}
+
+.notification-icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--pale-green);
+    color: var(--green);
+    font-size: 15px;
+}
+
+.notification-item>span:nth-child(2) {
+    min-width: 0;
+    flex: 1;
+}
+
+.notification-item strong,
+.notification-item small {
+    display: block;
+}
+
+.notification-item strong {
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.notification-item small {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.notification-chevron {
+    color: #94A3B8;
+    font-size: 11px;
+}
+
+.notification-empty {
+    min-height: 98px;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.notification-empty .bi {
+    color: var(--green);
+    font-size: 15px;
+}
+
+.private-settings-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    background: #F1F5F9;
+    color: var(--red);
+    font-size: 24px;
+}
+
+@media (max-width: 575px) {
+    .page-heading-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .page-heading-tools {
+        margin-left: auto;
     }
 }
 

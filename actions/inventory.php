@@ -1,6 +1,6 @@
 <?php
 // Inventory mutations; manager permissions and branch scope are checked here and by the router.
-$modulePermissions = ['part_create' => 'inventory', 'part_update' => 'inventory', 'stock_move' => 'inventory'];
+$modulePermissions = ['part_create' => 'inventory', 'part_update' => 'inventory', 'part_toggle' => 'inventory', 'part_delete' => 'inventory', 'stock_move' => 'inventory'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
@@ -143,6 +143,72 @@ switch ($action) {
             log_activity($pdo, 'part_updated', 'part', (string)$partId, $sku);
             flash('success', 'Part details updated.');
             break;
+        case 'part_toggle':
+            if (!can_manage()) throw new RuntimeException('Only managers may change inventory part availability.');
+            $partId = post_int('part_id', 1);
+            $pdo->beginTransaction();
+            $partStmt = $pdo->prepare('SELECT name,is_active FROM parts WHERE id=? FOR UPDATE');
+            $partStmt->execute([$partId]);
+            $part = $partStmt->fetch();
+            if (!$part) throw new RuntimeException('Inventory part not found.');
+            $newStatus = (int)$part['is_active'] === 1 ? 0 : 1;
+            if ($newStatus === 0) {
+                $stockStmt = $pdo->prepare('SELECT COUNT(*) FROM branch_inventory WHERE part_id=? AND quantity<>0');
+                $stockStmt->execute([$partId]);
+                if ((int)$stockStmt->fetchColumn() > 0) {
+                    throw new RuntimeException('Parts with stock in any branch must remain active. Move or sell the stock first.');
+                }
+            }
+            $pdo->prepare('UPDATE parts SET is_active=? WHERE id=?')->execute([$newStatus, $partId]);
+            $pdo->commit();
+            log_activity($pdo, $newStatus ? 'part_activated' : 'part_deactivated', 'part', (string)$partId, $part['name']);
+            flash('success', $newStatus ? 'Part activated.' : 'Part deactivated. Its history remains available.');
+            break;
+        case 'part_delete':
+            if (!can_manage()) throw new RuntimeException('Only managers may delete inventory parts.');
+            $partIds = [];
+            if (isset($_POST['part_ids']) && is_array($_POST['part_ids'])) {
+                foreach ($_POST['part_ids'] as $submittedId) {
+                    $id = filter_var($submittedId, FILTER_VALIDATE_INT);
+                    if ($id !== false && $id > 0) $partIds[(int)$id] = (int)$id;
+                }
+            } elseif (isset($_POST['part_id'])) {
+                $partIds[(int)post_int('part_id', 1)] = (int)post_int('part_id', 1);
+            }
+            if (!$partIds) throw new InvalidArgumentException('Select at least one unused inventory part.');
+            $pdo->beginTransaction();
+            $deletedNames = [];
+            foreach ($partIds as $partId) {
+                $partStmt = $pdo->prepare('SELECT name FROM parts WHERE id=? FOR UPDATE');
+                $partStmt->execute([$partId]);
+                $partName = $partStmt->fetchColumn();
+                if (!$partName) throw new RuntimeException('One of the selected inventory parts could not be found.');
+                $usageStmt = $pdo->prepare(
+                    'SELECT
+                        (SELECT COUNT(*) FROM branch_inventory WHERE part_id=? AND quantity<>0) stock_row_count,
+                        (SELECT COUNT(*) FROM inventory_batches WHERE part_id=?) batch_count,
+                        (SELECT COUNT(*) FROM stock_movements WHERE part_id=?) movement_count,
+                        (SELECT COUNT(*) FROM stock_transfer_items WHERE part_id=?) transfer_count,
+                        (SELECT COUNT(*) FROM job_order_parts WHERE part_id=?) job_count,
+                        (SELECT COUNT(*) FROM transaction_details WHERE part_id=?) sale_count'
+                );
+                $usageStmt->execute([$partId, $partId, $partId, $partId, $partId, $partId]);
+                $usage = $usageStmt->fetch();
+                if ((int)$usage['stock_row_count'] > 0
+                    || (int)$usage['batch_count'] > 0
+                    || (int)$usage['movement_count'] > 0
+                    || (int)$usage['transfer_count'] > 0
+                    || (int)$usage['job_count'] > 0
+                    || (int)$usage['sale_count'] > 0) {
+                    throw new RuntimeException('One of the selected parts has stock or history and cannot be deleted. Deactivate it instead when all branch stock is zero.');
+                }
+                $pdo->prepare('DELETE FROM parts WHERE id=?')->execute([$partId]);
+                $deletedNames[] = $partName;
+                log_activity($pdo, 'part_deleted', 'part', (string)$partId, $partName);
+            }
+            $pdo->commit();
+            flash('success', count($deletedNames) === 1 ? 'Unused inventory part deleted.' : count($deletedNames) . ' unused inventory parts deleted.');
+            break;
         case 'stock_move':
             if (!can_manage()) throw new RuntimeException('Only managers may record stock movements.');
             $branch = require_branch_match(post_int('branch_id', 1));
@@ -151,6 +217,9 @@ switch ($action) {
             if (!$branchCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active branch.');
             $part = post_int('part_id', 1);
             $quantity = post_int('quantity', 1);
+            $partCheck = $pdo->prepare('SELECT id FROM parts WHERE id=? AND is_active=1');
+            $partCheck->execute([$part]);
+            if (!$partCheck->fetchColumn()) throw new InvalidArgumentException('Choose an active inventory part.');
             $type = (string)($_POST['movement_type'] ?? '');
             if (!in_array($type, ['IN', 'OUT'], true)) throw new InvalidArgumentException('Choose stock in or stock out.');
             $unitCost = $type === 'IN' ? post_amount('unit_cost') : 0.0;

@@ -13,7 +13,7 @@ switch ($page_view) {
         page_heading('Mechanic schedule', 'Review upcoming appointments and update their status.', can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appointmentModal">＋ New appointment</button>' : '');
     ?>
         <section class="card">
-            <div class="card-header">Appointments</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-calendar-check" aria-hidden="true"></i>Appointments</span></div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -36,7 +36,10 @@ switch ($page_view) {
                                 <td><?= e($a['mechanic'] ?? 'Unassigned') ?></td>
                                 <td><?= e($a['notes'] ?? '—') ?></td>
                                 <td><?= status_badge($a['status']) ?></td>
-                                <td class="table-actions"><form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex flex-wrap gap-1"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form></td>
+                                <td class="table-actions"><div class="d-flex flex-wrap gap-1">
+                                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-flex flex-wrap gap-1"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_status"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><select class="form-select form-select-sm" name="status"><?php foreach (['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'] as $s): ?><option <?= $a['status'] === $s ? 'selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?></select><button class="btn btn-sm btn-outline-primary">Update</button></form>
+                                    <?php if (can_manage() && $a['job_order_id'] === null && in_array($a['status'], ['Scheduled', 'Confirmed'], true) && strtotime($a['scheduled_at']) >= time()): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Delete this future appointment?"><?= csrf_field() ?><input type="hidden" name="module" value="schedule"><input type="hidden" name="action" value="appointment_delete"><input type="hidden" name="appointment_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="return_page" value="schedule"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php endif; ?>
+                                </div></td>
                             </tr><?php endforeach;
                                 if (!$appointments): ?><tr>
                                 <td colspan="8">

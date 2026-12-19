@@ -21,7 +21,7 @@ switch ($page_view) {
         );
     ?>
         <section class="card">
-            <div class="card-header">Transfer history</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transfer history</span></div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>

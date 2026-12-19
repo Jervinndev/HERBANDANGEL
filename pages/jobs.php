@@ -33,7 +33,7 @@ switch ($page_view) {
         );
     ?>
         <section class="card">
-            <div class="card-header">Repair queue</div>
+            <div class="card-header"><span class="icon-heading"><i class="bi bi-wrench-adjustable" aria-hidden="true"></i>Repair queue</span></div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -123,9 +123,10 @@ switch ($page_view) {
         <?php endif; ?>
     <?php break;
     case 'services':
-        if (is_owner()) $services = $pdo->query('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id ORDER BY s.name')->fetchAll();
+        $serviceDeleteCheck = 'NOT EXISTS (SELECT 1 FROM job_order_services jos WHERE jos.service_id=s.id)';
+        if (is_owner()) $services = $pdo->query("SELECT s.*,b.name branch,({$serviceDeleteCheck}) can_delete FROM services s LEFT JOIN branches b ON b.id=s.branch_id ORDER BY s.name")->fetchAll();
         else {
-            $stmt = $pdo->prepare('SELECT s.*,b.name branch FROM services s LEFT JOIN branches b ON b.id=s.branch_id WHERE s.branch_id IS NULL OR s.branch_id=? ORDER BY s.name');
+            $stmt = $pdo->prepare("SELECT s.*,b.name branch,({$serviceDeleteCheck}) can_delete FROM services s LEFT JOIN branches b ON b.id=s.branch_id WHERE s.branch_id IS NULL OR s.branch_id=? ORDER BY s.name");
             $stmt->execute([(int)$user['branch_id']]);
             $services = $stmt->fetchAll();
         }
@@ -152,8 +153,11 @@ switch ($page_view) {
                                 <td><?= money($s['price']) ?></td>
                                 <td><?= (int)$s['estimated_minutes'] ?> min</td>
                                 <td><?= (int)$s['warranty_days'] ?> days</td>
-                                <td><?= (int)$s['is_active'] ? 'Active' : 'Inactive' ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><button class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editService<?= (int)$s['id'] ?>">Edit</button>
-                                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php" class="d-inline ms-1"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_toggle"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="jobs"><button class="btn btn-sm btn-outline-secondary">Toggle</button></form><?php else: ?><span class="mini-muted ms-1">Shared</span><?php endif; ?>
+                                <td><?= (int)$s['is_active'] ? 'Active' : 'Inactive' ?><?php if (is_owner() || (int)$s['branch_id'] === (int)$user['branch_id']): ?><div class="d-flex flex-wrap gap-1 mt-1">
+                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editService<?= (int)$s['id'] ?>">Edit</button>
+                                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_toggle"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services"><button class="btn btn-sm btn-outline-secondary" type="submit"><?= (int)$s['is_active'] ? 'Deactivate' : 'Activate' ?></button></form>
+                                    <?php if ((int)$s['can_delete'] === 1): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this unused service?"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_delete"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php else: ?><span class="mini-muted align-self-center">History kept</span><?php endif; ?>
+                                </div><?php else: ?><span class="mini-muted ms-1">Shared</span><?php endif; ?>
                                 </td>
                             </tr><?php endforeach;
                                 if (!$services): ?><tr>
@@ -171,7 +175,7 @@ switch ($page_view) {
                             <div class="modal-header">
                                 <h5>Edit service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
-                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_update"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="jobs">
+                            <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_update"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services">
                                 <div class="col-12"><label class="form-label">Name</label><input class="form-control" name="name" value="<?= e($s['name']) ?>" maxlength="140" required></div>
                                 <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"><?= e($s['description'] ?? '') ?></textarea></div>
                                 <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" value="<?= e($s['price']) ?>" min="0" step=".01" required></div>
@@ -190,7 +194,7 @@ switch ($page_view) {
                         <div class="modal-header">
                             <h5>Add service</h5><button class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_create"><input type="hidden" name="return_page" value="jobs">
+                        <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_create"><input type="hidden" name="return_page" value="services">
                             <div class="col-12"><label class="form-label">Service name</label><input class="form-control" name="name" required maxlength="140"></div>
                             <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
                             <div class="col-4"><label class="form-label">Price</label><input class="form-control" type="number" name="price" min="0" step=".01" required></div>

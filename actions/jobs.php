@@ -1,6 +1,6 @@
 <?php
 // Handles job and service actions; role permissions and branch scope are checked here and by the router.
-$modulePermissions = ['job_create' => 'jobs', 'job_status' => 'jobs', 'service_create' => 'services', 'service_toggle' => 'services', 'service_update' => 'services'];
+$modulePermissions = ['job_create' => 'jobs', 'job_status' => 'jobs', 'service_create' => 'services', 'service_toggle' => 'services', 'service_update' => 'services', 'service_delete' => 'services'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
@@ -149,5 +149,26 @@ switch ($action) {
                 ->execute([$name, $description ?: null, $price, $minutes, $warranty, $id]);
             log_activity($pdo, 'service_updated', 'service', (string)$id, $name);
             flash('success', 'Service details updated.');
+            break;
+        case 'service_delete':
+            if (!can_manage()) throw new RuntimeException('Only managers may delete services.');
+            $id = post_int('service_id', 1);
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT name,branch_id FROM services WHERE id=? FOR UPDATE');
+            $stmt->execute([$id]);
+            $service = $stmt->fetch();
+            if (!$service) throw new RuntimeException('Service not found.');
+            if (!is_owner() && (int)$service['branch_id'] !== (int)$user['branch_id']) {
+                throw new RuntimeException('You can only manage services for your branch.');
+            }
+            $usageStmt = $pdo->prepare('SELECT COUNT(*) FROM job_order_services WHERE service_id=?');
+            $usageStmt->execute([$id]);
+            if ((int)$usageStmt->fetchColumn() > 0) {
+                throw new RuntimeException('This service is referenced by job history. Deactivate it instead to preserve records.');
+            }
+            $pdo->prepare('DELETE FROM services WHERE id=?')->execute([$id]);
+            $pdo->commit();
+            log_activity($pdo, 'service_deleted', 'service', (string)$id, $service['name']);
+            flash('success', 'Unused service deleted.');
             break;
 }

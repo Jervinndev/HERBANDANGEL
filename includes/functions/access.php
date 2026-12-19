@@ -20,6 +20,9 @@ function can_manage(): bool
 function can_use(string $module): bool
 {
     $role = current_user()['role_key'] ?? '';
+    if ($module === 'permissions') {
+        return in_array($role, ['super_admin', 'admin'], true);
+    }
     $access = [
         'dashboard' => ['super_admin', 'admin', 'cashier', 'mechanic'],
         'inventory' => ['super_admin', 'admin', 'cashier'],
@@ -35,7 +38,7 @@ function can_use(string $module): bool
         'branches' => ['super_admin'],
         'activity' => ['super_admin', 'admin'],
         'help' => ['super_admin', 'admin', 'cashier', 'mechanic'],
-        'permissions' => ['super_admin'],
+        'permissions' => ['super_admin', 'admin'],
     ];
     if ($role === 'super_admin') {
         return in_array($module, array_keys($access), true);

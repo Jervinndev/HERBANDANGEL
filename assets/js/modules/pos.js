@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const cart = new Map();
   let selectedCategory = 'all';
 
-  const completedSaleModal = page.querySelector('#saleCompletedModal');
+  const completedSaleModal = document.querySelector('#saleCompletedModal');
   if (completedSaleModal) {
     window.bootstrap.Modal.getOrCreateInstance(completedSaleModal).show();
   }

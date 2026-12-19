@@ -4,6 +4,9 @@ if (!defined('BASE_PATH')) {
     exit;
 }
 // Renders the pos page; access is checked by the index router (roles permitted to access POS and sales history).
+?>
+<iframe name="posReceiptPrintFrame" class="receipt-print-frame no-print" title="Receipt print frame" aria-hidden="true" tabindex="-1"></iframe>
+<?php
 switch ($page_view) {
     case 'pos':
         $branch = (int)($user['branch_id'] ?? ($_GET['branch_id'] ?? 0));
@@ -40,7 +43,6 @@ switch ($page_view) {
                 <section class="pos-catalog" aria-label="Available parts">
                     <header class="pos-page-header">
                         <div>
-                            <span class="pos-eyebrow">SALES TERMINAL</span>
                             <h1>Point of Sale</h1>
                             <p>Find parts, add them to the order, and take payment.</p>
                         </div>
@@ -51,7 +53,7 @@ switch ($page_view) {
                         </label>
                     </header>
                     <div class="pos-section-heading">
-                        <h2>Available parts</h2>
+                        <h2 class="icon-heading"><i class="bi bi-box-seam" aria-hidden="true"></i>Available parts</h2>
                         <a class="pos-view-all" href="#product-grid" data-view-all>View all</a>
                     </div>
                     <div class="pos-category-list" id="pos-categories" aria-label="Filter by category">
@@ -191,7 +193,7 @@ switch ($page_view) {
                         </div>
                         <div class="modal-footer">
                             <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Done</button>
-                            <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$completedSale['id'] ?>&amp;print=1" target="_blank" rel="noopener">Print receipt</a>
+                            <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$completedSale['id'] ?>&amp;print=1" target="posReceiptPrintFrame">Print receipt</a>
                         </div>
                     </div>
                 </div>
@@ -212,7 +214,7 @@ switch ($page_view) {
         branch_filter($pdo);
     ?>
         <section class="card">
-            <div class="card-header"><input class="form-control sales-history-search" placeholder="Search receipts or customers…" data-table-search></div>
+            <div class="card-header sales-history-card-header d-flex align-items-center justify-content-between gap-3"><span class="icon-heading"><i class="bi bi-receipt" aria-hidden="true"></i>Sales history</span><input class="form-control sales-history-search" placeholder="Search receipts or customers…" data-table-search></div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -230,7 +232,7 @@ switch ($page_view) {
                     </thead>
                     <tbody>
                         <?php foreach ($sales as $sale): ?><tr data-search-row>
-                                <td><a href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$sale['id'] ?>" target="_blank"><?= e($sale['receipt_no']) ?></a></td>
+                                <td><a href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$sale['id'] ?>&amp;print=1" target="posReceiptPrintFrame"><?= e($sale['receipt_no']) ?></a></td>
                                 <td><?= e(date('M j, Y g:i A', strtotime($sale['created_at']))) ?></td>
                                 <td><?= e($sale['branch_name']) ?></td>
                                 <td><?= e($sale['customer'] ?? 'Walk-in') ?></td>
@@ -239,19 +241,19 @@ switch ($page_view) {
                                 <td><?= e($sale['payment_method']) ?></td>
                                 <td><?= status_badge($sale['status']) ?></td>
                                 <td class="table-actions"><?php if ($sale['status'] === 'Completed' && can_manage()): ?><button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#void<?= (int)$sale['id'] ?>">Void</button>
-                                    <div class="modal fade" id="void<?= (int)$sale['id'] ?>">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
-                                                    <div class="modal-header">
-                                                        <h5>Void <?= e($sale['receipt_no']) ?></h5><button class="btn-close" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="module" value="pos"><input type="hidden" name="action" value="sale_void"><input type="hidden" name="sale_id" value="<?= (int)$sale['id'] ?>"><input type="hidden" name="return_page" value="pos-history"><label class="form-label">Reason for void</label><input class="form-control" name="void_reason" required maxlength="255"></div>
-                                                    <div class="modal-footer"><button class="btn btn-danger">Void sale</button></div>
-                                                </form>
+                                        <div class="modal fade" id="void<?= (int)$sale['id'] ?>">
+                                            <div class="modal-dialog">
+                                                <div class="modal-content">
+                                                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php">
+                                                        <div class="modal-header">
+                                                            <h5>Void <?= e($sale['receipt_no']) ?></h5><button class="btn-close" data-bs-dismiss="modal"></button>
+                                                        </div>
+                                                        <div class="modal-body"><?= csrf_field() ?><input type="hidden" name="module" value="pos"><input type="hidden" name="action" value="sale_void"><input type="hidden" name="sale_id" value="<?= (int)$sale['id'] ?>"><input type="hidden" name="return_page" value="pos-history"><label class="form-label">Reason for void</label><input class="form-control" name="void_reason" required maxlength="255"></div>
+                                                        <div class="modal-footer"><button class="btn btn-danger">Void sale</button></div>
+                                                    </form>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div><?php else: ?>—<?php endif; ?>
+                                        </div><?php else: ?>—<?php endif; ?>
                                 </td>
                             </tr><?php endforeach; ?>
                         <?php if (!$sales): ?><tr>
