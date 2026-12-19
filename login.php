@@ -64,11 +64,30 @@ $message = take_flash();
       <label class="form-label" for="email">Email address</label>
       <input class="form-control mb-3" id="email" name="email" type="email" required autocomplete="username" autofocus>
       <label class="form-label" for="password">Password</label>
-      <input class="form-control mb-3" id="password" name="password" type="password" required autocomplete="current-password">
+      <div class="input-group mb-3">
+        <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password" aria-describedby="togglePassword">
+        <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Show password" title="Show password">
+          <i class="bi bi-eye" aria-hidden="true"></i>
+        </button>
+      </div>
       <button class="btn btn-primary w-100 py-2" type="submit">Sign in</button>
     </form>
     <div class="text-center mt-3"><a href="<?= e(BASE_URL) ?>/forgot-password.php" class="small text-success">Forgot your password?</a></div>
   </main>
 </body>
+
+<script>
+  const passwordInput = document.getElementById('password');
+  const togglePassword = document.getElementById('togglePassword');
+  if (passwordInput && togglePassword) {
+    togglePassword.addEventListener('click', () => {
+      const isPassword = passwordInput.type === 'password';
+      passwordInput.type = isPassword ? 'text' : 'password';
+      togglePassword.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+      togglePassword.setAttribute('title', isPassword ? 'Hide password' : 'Show password');
+      togglePassword.querySelector('i')?.setAttribute('class', isPassword ? 'bi bi-eye-slash' : 'bi bi-eye');
+    });
+  }
+</script>
 
 </html>

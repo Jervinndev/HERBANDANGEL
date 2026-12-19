@@ -26,6 +26,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 4500);
   });
 
+  document.querySelectorAll('[data-permission-preset]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const shouldCheck = button.dataset.permissionPreset === 'grant';
+      document.querySelectorAll('input[name^="permissions["][type="checkbox"]').forEach((checkbox) => {
+        checkbox.checked = shouldCheck;
+      });
+    });
+  });
+
   document.querySelectorAll('[data-bulk-delete-form]').forEach((form) => {
     const scope = form.closest('.card');
     const allCheckbox = scope?.querySelector('[data-bulk-delete-select-all]');

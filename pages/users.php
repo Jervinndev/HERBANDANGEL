@@ -209,18 +209,18 @@ switch ($page_view) {
                         $permissionMap[(int)$permissionRow['role_id']][$permissionRow['module_key']] = (bool)$permissionRow['can_access'];
                     }
                     $permissionModules = [
-                        'inventory' => 'Inventory',
-                        'transfers' => 'Stock transfers',
-                        'pos' => 'Point of sale',
-                        'sales' => 'Sales history',
-                        'customers' => 'Customers & credit',
-                        'jobs' => 'Job orders',
-                        'services' => 'Service list',
-                        'schedule' => 'Mechanic schedule',
-                        'reports' => 'Reports',
-                        'users' => 'User management',
-                        'activity' => 'Activity log',
-                        'help' => 'Help & FAQ',
+                        'inventory' => ['Inventory', 'View stock, movements, and catalog operations'],
+                        'transfers' => ['Stock transfers', 'Create, approve, reject, and track stock transfers'],
+                        'pos' => ['Point of sale', 'Open POS, process sales, discounts, and checkout'],
+                        'sales' => ['Sales history', 'View sales receipts and transaction history'],
+                        'customers' => ['Customers & credit', 'Manage customers, motorcycles, and credit records'],
+                        'jobs' => ['Job orders', 'Create jobs, assign mechanics, use parts, and update status'],
+                        'services' => ['Service list', 'Manage service names, prices, labor time, and warranty'],
+                        'schedule' => ['Mechanic schedule', 'Create appointments and update schedule status'],
+                        'reports' => ['Reports', 'View branch reports and export printable results'],
+                        'users' => ['User management', 'Create, edit, activate, and deactivate staff accounts'],
+                        'activity' => ['Activity log', 'Review sign-ins and operational audit records'],
+                        'help' => ['Help & FAQ', 'Open staff help and system FAQ'],
                     ];
                     page_heading('Settings', is_owner()
                         ? 'Manage module access for Admin, Cashier, and Mechanic accounts.'
@@ -229,20 +229,29 @@ switch ($page_view) {
         <section class="card">
             <div class="card-header"><span class="icon-heading"><i class="bi bi-shield-lock" aria-hidden="true"></i>Role access controls</span></div>
             <form method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="permissions_save"><input type="hidden" name="return_page" value="settings">
+                <div class="card-body d-flex flex-wrap gap-2 border-bottom">
+                    <span class="mini-muted align-self-center me-1">Quick access preset:</span>
+                    <button class="btn btn-sm btn-outline-primary" type="button" data-permission-preset="grant">Grant all modules</button>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-permission-preset="clear">Clear all optional modules</button>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-striped">
                         <thead>
                             <tr>
-                                <th>Module</th><?php foreach ($roleRows as $roleRow): ?><th><?= e($roleRow['name']) ?></th><?php endforeach; ?>
+                                <th>Module</th>
+                                <th>What this access allows</th>
+                                <?php foreach ($roleRows as $roleRow): ?><th><?= e($roleRow['name']) ?></th><?php endforeach; ?>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($permissionModules as $moduleKey => $moduleName): ?><tr>
-                                    <td class="fw-semibold"><?= e($moduleName) ?></td>
-                                    <?php foreach ($roleRows as $roleRow): ?><td><input class="form-check-input" type="checkbox" name="permissions[<?= (int)$roleRow['id'] ?>][<?= e($moduleKey) ?>]" value="1" <?= !empty($permissionMap[(int)$roleRow['id']][$moduleKey]) ? 'checked' : '' ?> aria-label="<?= e($roleRow['name'] . ' access to ' . $moduleName) ?>"></td><?php endforeach; ?>
+                            <?php foreach ($permissionModules as $moduleKey => $moduleDetails): ?><tr>
+                                    <td class="fw-semibold"><?= e($moduleDetails[0]) ?></td>
+                                    <td class="text-muted small"><?= e($moduleDetails[1]) ?></td>
+                                    <?php foreach ($roleRows as $roleRow): ?><td><input class="form-check-input" type="checkbox" name="permissions[<?= (int)$roleRow['id'] ?>][<?= e($moduleKey) ?>]" value="1" <?= !empty($permissionMap[(int)$roleRow['id']][$moduleKey]) ? 'checked' : '' ?> aria-label="<?= e($roleRow['name'] . ' access to ' . $moduleDetails[0]) ?>"></td><?php endforeach; ?>
                                 </tr><?php endforeach; ?>
                             <tr>
                                 <td class="fw-semibold">Dashboard</td>
+                                <td class="text-muted small">View the role dashboard and branch overview</td>
                                 <?php foreach ($roleRows as $roleRow): ?><td><?= !empty($permissionMap[(int)$roleRow['id']]['dashboard']) ? '<span class="badge badge-soft-green">Always available</span>' : '<span class="badge badge-soft-red">Disabled</span>' ?></td><?php endforeach; ?>
                             </tr>
                         </tbody>

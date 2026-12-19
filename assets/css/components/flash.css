@@ -1,7 +1,7 @@
 [data-flash-container] {
     position: fixed;
     right: 22px;
-    bottom: 22px;
+    top: 22px;
     z-index: 1080;
     width: min(340px, calc(100vw - 32px));
     display: grid;
@@ -94,6 +94,6 @@
 @media (max-width: 575.98px) {
     [data-flash-container] {
         right: 16px;
-        bottom: 16px;
+        top: 16px;
     }
 }

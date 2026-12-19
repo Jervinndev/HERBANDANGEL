@@ -1,6 +1,24 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
+
+$scriptName = isset($_SERVER['SCRIPT_NAME']) && is_string($_SERVER['SCRIPT_NAME'])
+    ? str_replace('\\', '/', $_SERVER['SCRIPT_NAME'])
+    : '';
+$isPublicRoot = basename($scriptName) === 'index.php';
+$isPublicRoot = $isPublicRoot
+    && !isset($_GET['page'])
+    && !isset($_GET['report']);
+
+if ($isPublicRoot) {
+    if (current_user()) {
+        redirect('index.php?page=dashboard');
+    }
+    $title = 'Welcome';
+    require BASE_PATH . '/includes/layouts/public.php';
+    exit;
+}
+
 if (!current_user()) {
     redirect('login.php');
 }

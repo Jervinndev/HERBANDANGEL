@@ -11,6 +11,29 @@ switch ($page_view) {
             $scope .= ' AND j.mechanic_id=?';
             $params[] = (int)$user['id'];
         }
+        $statusFilter = trim((string)($_GET['status'] ?? ''));
+        $branchFilter = filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT);
+        $mechanicFilter = filter_input(INPUT_GET, 'mechanic_id', FILTER_VALIDATE_INT);
+        $searchFilter = trim((string)($_GET['q'] ?? ''));
+        if (in_array($statusFilter, ['Pending','In Progress','Completed','Released'], true)) {
+            $scope .= ' AND j.status=?';
+            $params[] = $statusFilter;
+        } else {
+            $statusFilter = '';
+        }
+        if ($branchFilter && is_owner()) {
+            $scope .= ' AND j.branch_id=?';
+            $params[] = $branchFilter;
+        }
+        if ($mechanicFilter) {
+            $scope .= ' AND j.mechanic_id=?';
+            $params[] = $mechanicFilter;
+        }
+        if ($searchFilter !== '') {
+            $scope .= ' AND (c.name LIKE ? OR m.plate_no LIKE ? OR m.make LIKE ? OR m.model LIKE ? OR j.complaint LIKE ? OR CAST(j.id AS CHAR) LIKE ?)';
+            $needle = '%' . $searchFilter . '%';
+            array_push($params, $needle, $needle, $needle, $needle, $needle, $needle);
+        }
         $customerFilter = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
         $motorcycleFilter = filter_input(INPUT_GET, 'motorcycle_id', FILTER_VALIDATE_INT);
         if ($customerFilter) {
@@ -26,6 +49,8 @@ switch ($page_view) {
       FROM job_orders j JOIN customers c ON c.id=j.customer_id JOIN motorcycles m ON m.id=j.motorcycle_id LEFT JOIN users u ON u.id=j.mechanic_id JOIN branches b ON b.id=j.branch_id WHERE 1=1{$scope} ORDER BY j.created_at DESC LIMIT 150");
         $stmt->execute($params);
         $jobs = $stmt->fetchAll();
+        $filterBranches = $pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll();
+        $filterMechanics = $pdo->query("SELECT u.id,u.name FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='mechanic' AND u.is_active=1 ORDER BY u.name")->fetchAll();
         page_heading(
             'Job orders',
             'Create repair work orders, assign mechanics, and track customer service and warranty history.',
@@ -34,6 +59,48 @@ switch ($page_view) {
     ?>
         <section class="card">
             <div class="card-header"><span class="icon-heading"><i class="bi bi-wrench-adjustable" aria-hidden="true"></i>Repair queue</span></div>
+            <form method="get" class="management-filter-bar">
+                <input type="hidden" name="page" value="jobs">
+                <div>
+                    <label class="form-label" for="job-status">Status</label>
+                    <select class="form-select" id="job-status" name="status">
+                        <option value="">All statuses</option>
+                        <?php foreach (['Pending','In Progress','Completed','Released'] as $status): ?>
+                            <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e($status) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php if (is_owner()): ?>
+                <div>
+                    <label class="form-label" for="job-branch">Branch</label>
+                    <select class="form-select" id="job-branch" name="branch_id">
+                        <option value="">All branches</option>
+                        <?php foreach ($filterBranches as $branch): ?>
+                            <option value="<?= (int)$branch['id'] ?>" <?= (int)$branchFilter === (int)$branch['id'] ? 'selected' : '' ?>><?= e($branch['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <?php if (($user['role_key'] ?? '') !== 'mechanic'): ?>
+                <div>
+                    <label class="form-label" for="job-mechanic">Mechanic</label>
+                    <select class="form-select" id="job-mechanic" name="mechanic_id">
+                        <option value="">All mechanics</option>
+                        <?php foreach ($filterMechanics as $mechanic): ?>
+                            <option value="<?= (int)$mechanic['id'] ?>" <?= (int)$mechanicFilter === (int)$mechanic['id'] ? 'selected' : '' ?>><?= e($mechanic['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <div>
+                    <label class="form-label" for="job-search">Search</label>
+                    <input class="form-control" id="job-search" name="q" value="<?= e($searchFilter) ?>" placeholder="Job, customer, plate, or work">
+                </div>
+                <div class="management-filter-actions">
+                    <button class="btn btn-primary" type="submit">Filter</button>
+                    <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/index.php?page=jobs">Reset</a>
+                </div>
+            </form>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>

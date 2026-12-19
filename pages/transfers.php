@@ -6,14 +6,42 @@ if (!defined('BASE_PATH')) {
 // Renders the transfers page; access is checked by the index router (roles permitted to access transfers).
 switch ($page_view) {
     case 'transfers':
+        $statusFilter = trim((string)($_GET['status'] ?? ''));
+        $branchFilter = filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT);
+        $searchFilter = trim((string)($_GET['q'] ?? ''));
+        $where = [];
+        $params = [];
         if (is_owner()) {
-            $transfers = $pdo->query("SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by ORDER BY t.created_at DESC LIMIT 100")->fetchAll();
+            $sql = "SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by";
         } else {
-            $stmt = $pdo->prepare("SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by WHERE t.from_branch_id=? OR t.to_branch_id=? ORDER BY t.created_at DESC LIMIT 100");
-            $stmt->execute([(int)$user['branch_id'], (int)$user['branch_id']]);
-            $transfers = $stmt->fetchAll();
+            $sql = "SELECT t.*, f.name from_name, x.name to_name, u.name requester FROM stock_transfers t JOIN branches f ON f.id=t.from_branch_id JOIN branches x ON x.id=t.to_branch_id JOIN users u ON u.id=t.requested_by";
+            $where[] = '(t.from_branch_id=? OR t.to_branch_id=?)';
+            $params[] = (int)$user['branch_id'];
+            $params[] = (int)$user['branch_id'];
         }
+        if (in_array($statusFilter, ['Pending', 'Approved', 'Rejected'], true)) {
+            $where[] = 't.status=?';
+            $params[] = $statusFilter;
+        } else {
+            $statusFilter = '';
+        }
+        if ($branchFilter) {
+            $where[] = '(t.from_branch_id=? OR t.to_branch_id=?)';
+            $params[] = $branchFilter;
+            $params[] = $branchFilter;
+        }
+        if ($searchFilter !== '') {
+            $where[] = '(f.name LIKE ? OR x.name LIKE ? OR u.name LIKE ? OR CAST(t.id AS CHAR) LIKE ?)';
+            $needle = '%' . $searchFilter . '%';
+            array_push($params, $needle, $needle, $needle, $needle);
+        }
+        if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+        $sql .= ' ORDER BY t.created_at DESC LIMIT 100';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $transfers = $stmt->fetchAll();
         $parts = $pdo->query('SELECT id,name,sku FROM parts WHERE is_active=1 ORDER BY name')->fetchAll();
+        $branches = $pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll();
         page_heading(
             'Stock transfers',
             'Request inter-branch stock movements and follow every approval stage.',
@@ -22,6 +50,35 @@ switch ($page_view) {
     ?>
         <section class="card">
             <div class="card-header"><span class="icon-heading"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Transfer history</span></div>
+            <form method="get" class="management-filter-bar">
+                <input type="hidden" name="page" value="transfers">
+                <div>
+                    <label class="form-label" for="transfer-status">Status</label>
+                    <select class="form-select" id="transfer-status" name="status">
+                        <option value="">All statuses</option>
+                        <?php foreach (['Pending','Approved','Rejected'] as $status): ?>
+                            <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e($status) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="transfer-branch">Branch</label>
+                    <select class="form-select" id="transfer-branch" name="branch_id">
+                        <option value="">All branches</option>
+                        <?php foreach ($branches as $branch): ?>
+                            <option value="<?= (int)$branch['id'] ?>" <?= (int)$branchFilter === (int)$branch['id'] ? 'selected' : '' ?>><?= e($branch['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="transfer-search">Search</label>
+                    <input class="form-control" id="transfer-search" name="q" value="<?= e($searchFilter) ?>" placeholder="Request, branch, or staff">
+                </div>
+                <div class="management-filter-actions">
+                    <button class="btn btn-primary" type="submit">Filter</button>
+                    <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/index.php?page=transfers">Reset</a>
+                </div>
+            </form>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
