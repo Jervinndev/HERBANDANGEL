@@ -142,7 +142,7 @@
 
 
 @media (max-width: 991.98px) {
-    .role-app .main-column > .topbar {
+    .role-app .main-column>.topbar {
         display: flex;
         flex: 0 0 76px;
     }
@@ -318,7 +318,7 @@
     font-size: 15px;
 }
 
-.notification-item > span:nth-child(2) {
+.notification-item>span:nth-child(2) {
     min-width: 0;
     flex: 1;
 }
@@ -370,7 +370,7 @@
     place-items: center;
     border-radius: 18px;
     background: #F1F5F9;
-    color: #475569;
+    color: var(--red);
     font-size: 24px;
 }
 

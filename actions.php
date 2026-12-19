@@ -28,6 +28,7 @@ $actionRoutes = [
     'sale_create' => ['pos', 'pos'],
     'sale_void' => ['pos', 'sales'],
     'customer_create' => ['customers', 'customers'],
+    'customer_update' => ['customers', 'customers'],
     'customer_delete' => ['customers', 'customers'],
     'motorcycle_delete' => ['customers', 'customers'],
     'credit_payment' => ['credits', 'customers'],

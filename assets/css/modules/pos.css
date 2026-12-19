@@ -167,12 +167,12 @@
     display: none
 }
 
-.main-column[data-pos-page] > .content {
+.main-column[data-pos-page]>.content {
     scrollbar-width: none;
     -ms-overflow-style: none
 }
 
-.main-column[data-pos-page] > .content::-webkit-scrollbar {
+.main-column[data-pos-page]>.content::-webkit-scrollbar {
     display: none
 }
 
@@ -310,7 +310,8 @@
 
 .pos-product-footer {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: start;
     justify-content: space-between;
     gap: 6px
 }
@@ -329,6 +330,7 @@
 .pos-add-button {
     display: inline-flex;
     flex: 0 0 auto;
+    justify-content: center;
     align-items: center;
     gap: 5px;
     padding: 6px 9px;
@@ -337,7 +339,8 @@
     background: var(--green);
     color: var(--white);
     font-size: 12px;
-    font-weight: 700
+    font-weight: 700;
+    width: 100%;
 }
 
 
@@ -740,6 +743,7 @@
 
 .pos-payment-controls {
     display: flex;
+    width: 100%;
     align-items: flex-end;
     justify-content: space-between;
     gap: 10px
@@ -817,6 +821,7 @@
 
 .pos-order-footer {
     flex: 1 1 0;
+    width: 100%;
     min-width: 0
 }
 
@@ -824,6 +829,7 @@
 .pos-complete-button {
     display: flex;
     width: 100%;
+    min-width: 100%;
     align-items: center;
     justify-content: center;
     gap: 8px;

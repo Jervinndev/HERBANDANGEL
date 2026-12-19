@@ -32,3 +32,207 @@
 .metric-card-today-sales .metric-note {
     color: rgb(255 255 255 / 84%);
 }
+
+.dashboard-calendar-card .card-body {
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+}
+
+.dashboard-calendar-month {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 30px;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.dashboard-calendar-month strong {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.dashboard-calendar-nav {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--dark-green);
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.dashboard-calendar-nav:hover,
+.dashboard-calendar-nav:focus-visible {
+    border-color: var(--green);
+    background: var(--pale-green);
+    color: var(--dark-green);
+}
+
+.dashboard-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    justify-items: center;
+    gap: 2px;
+}
+
+.dashboard-calendar-weekdays {
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.dashboard-calendar-weekdays span {
+    padding: 3px 0;
+}
+
+.dashboard-calendar-day,
+.dashboard-calendar-blank {
+    width: 30px;
+    height: 30px;
+}
+
+.dashboard-calendar-day {
+    display: grid;
+    place-items: center;
+    position: relative;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    color: var(--ink);
+    font-size: 11px;
+    text-decoration: none;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.dashboard-calendar-day:hover,
+.dashboard-calendar-day:focus-visible {
+    border-color: #86C99C;
+    background: var(--pale-green);
+    color: var(--dark-green);
+    outline: none;
+}
+
+.dashboard-calendar-day.is-today:not(.is-selected) {
+    border-color: #86C99C;
+    color: var(--dark-green);
+    font-weight: 700;
+}
+
+.dashboard-calendar-day.is-selected {
+    background: var(--green);
+    color: #fff;
+    font-weight: 700;
+}
+
+.dashboard-calendar-day > i {
+    position: absolute;
+    right: 4px;
+    bottom: 3px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--green);
+}
+
+.dashboard-calendar-day.is-selected > i {
+    background: #fff;
+}
+
+.dashboard-calendar-agenda {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid var(--soft-border);
+}
+
+.dashboard-calendar-agenda-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dashboard-calendar-agenda-heading strong {
+    color: var(--dark-green);
+    font-size: 10px;
+}
+
+.dashboard-calendar-agenda-heading > span {
+    color: var(--muted);
+    font-size: 9px;
+}
+
+.dashboard-calendar-agenda ul {
+    display: grid;
+    gap: 5px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dashboard-calendar-agenda li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 5px 6px;
+    border-radius: 7px;
+    background: var(--pale-green);
+}
+
+.dashboard-calendar-agenda li time {
+    flex: none;
+    color: var(--dark-green);
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.dashboard-calendar-agenda li > span {
+    min-width: 0;
+}
+
+.dashboard-calendar-agenda li strong,
+.dashboard-calendar-agenda li small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-calendar-agenda li strong {
+    color: var(--ink);
+    font-size: 9px;
+}
+
+.dashboard-calendar-agenda li small {
+    margin-top: 1px;
+    color: var(--muted);
+    font-size: 8px;
+}
+
+.dashboard-calendar-empty,
+.dashboard-calendar-more {
+    display: block;
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1.4;
+}
+
+@media (max-width: 575.98px) {
+    .dashboard-calendar-day,
+    .dashboard-calendar-blank {
+        width: 34px;
+        height: 34px;
+    }
+
+    .dashboard-calendar-weekdays {
+        font-size: 10px;
+    }
+}

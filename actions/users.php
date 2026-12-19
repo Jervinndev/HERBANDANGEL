@@ -50,39 +50,52 @@ switch ($action) {
             break;
         case 'user_delete':
             if (!can_manage()) throw new RuntimeException('Only managers may delete user accounts.');
-            $id = post_int('user_id', 1);
-            if ($id === (int)$user['id']) throw new RuntimeException('You cannot delete your own account.');
-            $pdo->beginTransaction();
-            $stmt = $pdo->prepare('SELECT u.name,u.branch_id,r.role_key FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? FOR UPDATE');
-            $stmt->execute([$id]);
-            $target = $stmt->fetch();
-            if (!$target) throw new RuntimeException('User not found.');
-            if ($target['role_key'] === 'super_admin') throw new RuntimeException('Super Admin accounts cannot be deleted.');
-            if (!is_owner() && ((int)$target['branch_id'] !== (int)$user['branch_id'] || !in_array($target['role_key'], ['cashier', 'mechanic'], true))) {
-                throw new RuntimeException('You can only manage cashier and mechanic accounts in your branch.');
-            }
-            $usageStmt = $pdo->prepare(
-                'SELECT
-                    (SELECT COUNT(*) FROM stock_movements WHERE user_id=?) movement_count,
-                    (SELECT COUNT(*) FROM stock_transfers WHERE requested_by=? OR reviewed_by=?) transfer_count,
-                    (SELECT COUNT(*) FROM stock_transfer_history WHERE user_id=?) transfer_history_count,
-                    (SELECT COUNT(*) FROM job_orders WHERE created_by=? OR mechanic_id=?) job_count,
-                    (SELECT COUNT(*) FROM appointments WHERE mechanic_id=?) appointment_count,
-                    (SELECT COUNT(*) FROM transactions WHERE cashier_id=? OR voided_by=?) transaction_count,
-                    (SELECT COUNT(*) FROM credit_payments WHERE received_by=?) payment_count,
-                    (SELECT COUNT(*) FROM activity_logs WHERE user_id=?) activity_count'
-            );
-            $usageStmt->execute([$id, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id]);
-            $usage = $usageStmt->fetch();
-            foreach ($usage as $count) {
-                if ((int)$count > 0) {
-                    throw new RuntimeException('This account has operational or activity history. Deactivate it instead to preserve records.');
+            $ids = [];
+            if (isset($_POST['user_ids']) && is_array($_POST['user_ids'])) {
+                foreach ($_POST['user_ids'] as $submittedId) {
+                    $id = filter_var($submittedId, FILTER_VALIDATE_INT);
+                    if ($id !== false && $id > 0) $ids[(int)$id] = (int)$id;
                 }
+            } elseif (isset($_POST['user_id'])) {
+                $ids[(int)post_int('user_id', 1)] = (int)post_int('user_id', 1);
             }
-            $pdo->prepare('DELETE FROM users WHERE id=?')->execute([$id]);
+            if (!$ids) throw new InvalidArgumentException('Select at least one unused user account.');
+            $pdo->beginTransaction();
+            $deletedCount = 0;
+            foreach ($ids as $id) {
+                if ($id === (int)$user['id']) throw new RuntimeException('You cannot delete your own account.');
+                $stmt = $pdo->prepare('SELECT u.name,u.branch_id,r.role_key FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? FOR UPDATE');
+                $stmt->execute([$id]);
+                $target = $stmt->fetch();
+                if (!$target) throw new RuntimeException('One of the selected user accounts could not be found.');
+                if ($target['role_key'] === 'super_admin') throw new RuntimeException('Super Admin accounts cannot be deleted.');
+                if (!is_owner() && ((int)$target['branch_id'] !== (int)$user['branch_id'] || !in_array($target['role_key'], ['cashier', 'mechanic'], true))) {
+                    throw new RuntimeException('You can only manage cashier and mechanic accounts in your branch.');
+                }
+                $usageStmt = $pdo->prepare(
+                    'SELECT
+                        (SELECT COUNT(*) FROM stock_movements WHERE user_id=?) movement_count,
+                        (SELECT COUNT(*) FROM stock_transfers WHERE requested_by=? OR reviewed_by=?) transfer_count,
+                        (SELECT COUNT(*) FROM stock_transfer_history WHERE user_id=?) transfer_history_count,
+                        (SELECT COUNT(*) FROM job_orders WHERE created_by=? OR mechanic_id=?) job_count,
+                        (SELECT COUNT(*) FROM appointments WHERE mechanic_id=?) appointment_count,
+                        (SELECT COUNT(*) FROM transactions WHERE cashier_id=? OR voided_by=?) transaction_count,
+                        (SELECT COUNT(*) FROM credit_payments WHERE received_by=?) payment_count,
+                        (SELECT COUNT(*) FROM activity_logs WHERE user_id=?) activity_count'
+                );
+                $usageStmt->execute([$id, $id, $id, $id, $id, $id, $id, $id, $id, $id, $id]);
+                $usage = $usageStmt->fetch();
+                foreach ($usage as $count) {
+                    if ((int)$count > 0) {
+                        throw new RuntimeException('One of the selected accounts has operational or activity history. Deactivate it instead to preserve records.');
+                    }
+                }
+                $pdo->prepare('DELETE FROM users WHERE id=?')->execute([$id]);
+                $deletedCount++;
+                log_activity($pdo, 'user_deleted', 'user', (string)$id, $target['name']);
+            }
             $pdo->commit();
-            log_activity($pdo, 'user_deleted', 'user', (string)$id, $target['name']);
-            flash('success', 'Unused user account deleted.');
+            flash('success', $deletedCount === 1 ? 'Unused user account deleted.' : $deletedCount . ' unused user accounts deleted.');
             break;
         case 'user_update':
             $id = post_int('user_id', 1);

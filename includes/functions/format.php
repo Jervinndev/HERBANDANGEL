@@ -48,7 +48,7 @@ function page_heading(string $heading, string $description, string $action = '')
 
     if (!can_manage()) {
         echo '<div class="modal fade" id="settingsPermissionModal" tabindex="-1" aria-labelledby="settingsPermissionModalLabel" aria-hidden="true">';
-        echo '<div class="modal-dialog modal-dialog-centered"><div class="modal-content settings-permission-modal">';
+        echo '<div class="modal-dialog modal-dialog-centered settings-permission-dialog"><div class="modal-content settings-permission-modal">';
         echo '<div class="modal-header border-0 pb-0"><button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button></div>';
         echo '<div class="modal-body text-center pt-0"><span class="private-settings-icon"><i class="bi bi-lock-fill" aria-hidden="true"></i></span>';
         echo '<h2 class="h5 mt-3" id="settingsPermissionModalLabel">Private settings</h2>';

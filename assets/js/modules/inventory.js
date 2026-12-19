@@ -28,8 +28,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return activeSort === 'stock-asc' ? difference : -difference;
     }
 
-    const firstName = first.cells[1]?.querySelector('strong')?.textContent.trim() || '';
-    const secondName = second.cells[1]?.querySelector('strong')?.textContent.trim() || '';
+    const firstName = first.querySelector('td strong')?.textContent.trim() || '';
+    const secondName = second.querySelector('td strong')?.textContent.trim() || '';
     const comparison = firstName.localeCompare(secondName);
     return activeSort === 'name-asc' ? comparison : -comparison;
   };

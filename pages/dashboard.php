@@ -41,6 +41,81 @@ switch ($page_view) {
         $topsParams = (is_owner() && !empty($_GET['branch_id'])) ? [(int)$_GET['branch_id']] : (!is_owner() ? [(int)$user['branch_id']] : []);
         $topsStmt->execute($topsParams);
         $tops = $topsStmt->fetchAll();
+        $calendarMonthValue = $_GET['calendar_month'] ?? date('Y-m');
+        if (!is_string($calendarMonthValue) || !preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $calendarMonthValue)) {
+            $calendarMonthValue = date('Y-m');
+        }
+        $calendarMonthStart = DateTimeImmutable::createFromFormat('!Y-m-d', $calendarMonthValue . '-01');
+        if (!$calendarMonthStart || $calendarMonthStart->format('Y-m') !== $calendarMonthValue) {
+            $calendarMonthStart = new DateTimeImmutable('first day of this month');
+            $calendarMonthValue = $calendarMonthStart->format('Y-m');
+        }
+        $calendarNextMonth = $calendarMonthStart->modify('+1 month');
+        $calendarToday = new DateTimeImmutable('today');
+        $calendarSelectedDate = $calendarMonthValue === $calendarToday->format('Y-m')
+            ? $calendarToday
+            : $calendarMonthStart;
+        $calendarSelectedValue = $_GET['calendar_day'] ?? '';
+        if (is_string($calendarSelectedValue) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $calendarSelectedValue)) {
+            $requestedCalendarDate = DateTimeImmutable::createFromFormat('!Y-m-d', $calendarSelectedValue);
+            if ($requestedCalendarDate
+                && $requestedCalendarDate->format('Y-m-d') === $calendarSelectedValue
+                && $requestedCalendarDate->format('Y-m') === $calendarMonthValue) {
+                $calendarSelectedDate = $requestedCalendarDate;
+            }
+        }
+        $calendarBranchId = is_owner() ? filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT) : null;
+        $calendarLink = static function (string $month, ?string $day = null) use ($calendarBranchId): string {
+            $query = ['page' => 'dashboard', 'calendar_month' => $month];
+            if ($day !== null) {
+                $query['calendar_day'] = $day;
+            }
+            if ($calendarBranchId) {
+                $query['branch_id'] = (int)$calendarBranchId;
+            }
+            return BASE_URL . '/index.php?' . http_build_query($query);
+        };
+        $calendarAppointmentCounts = [];
+        $calendarSelectedAppointments = [];
+        $calendarCanShowAppointments = can_use('schedule');
+        if ($calendarCanShowAppointments) {
+            [$calendarScope, $calendarParams] = branch_scope('a.branch_id');
+            $calendarMechanicScope = '';
+            if (($user['role_key'] ?? '') === 'mechanic') {
+                $calendarMechanicScope = ' AND a.mechanic_id=?';
+                $calendarParams[] = (int)$user['id'];
+            }
+            $calendarCountsStmt = $pdo->prepare(
+                "SELECT DATE(a.scheduled_at) appointment_day,COUNT(*) appointment_count
+                 FROM appointments a
+                 WHERE a.scheduled_at>=? AND a.scheduled_at<?
+                   AND a.status IN ('Scheduled','Confirmed'){$calendarScope}{$calendarMechanicScope}
+                 GROUP BY DATE(a.scheduled_at)"
+            );
+            $calendarCountsStmt->execute(array_merge(
+                [$calendarMonthStart->format('Y-m-d 00:00:00'), $calendarNextMonth->format('Y-m-d 00:00:00')],
+                $calendarParams
+            ));
+            foreach ($calendarCountsStmt->fetchAll() as $appointmentCountRow) {
+                $calendarAppointmentCounts[$appointmentCountRow['appointment_day']] = (int)$appointmentCountRow['appointment_count'];
+            }
+
+            $calendarSelectedEnd = $calendarSelectedDate->modify('+1 day');
+            $calendarAppointmentsStmt = $pdo->prepare(
+                "SELECT a.scheduled_at,c.name customer,m.make,m.model
+                 FROM appointments a
+                 JOIN customers c ON c.id=a.customer_id
+                 JOIN motorcycles m ON m.id=a.motorcycle_id
+                 WHERE a.scheduled_at>=? AND a.scheduled_at<?
+                   AND a.status IN ('Scheduled','Confirmed'){$calendarScope}{$calendarMechanicScope}
+                 ORDER BY a.scheduled_at LIMIT 3"
+            );
+            $calendarAppointmentsStmt->execute(array_merge(
+                [$calendarSelectedDate->format('Y-m-d 00:00:00'), $calendarSelectedEnd->format('Y-m-d 00:00:00')],
+                $calendarParams
+            ));
+            $calendarSelectedAppointments = $calendarAppointmentsStmt->fetchAll();
+        }
         [$recentSalesScope, $recentSalesParams] = branch_scope('t.branch_id');
         $recentSalesStmt = $pdo->prepare("SELECT t.receipt_no,t.created_at,t.total,c.name customer FROM transactions t LEFT JOIN customers c ON c.id=t.customer_id WHERE t.status='Completed'{$recentSalesScope} ORDER BY t.created_at DESC LIMIT 5");
         $recentSalesStmt->execute($recentSalesParams);
@@ -64,7 +139,7 @@ switch ($page_view) {
             <?php endforeach; ?>
         </div>
         <div class="row g-3 mb-4">
-            <div class="col-xl-7">
+            <div class="col-xl-5">
                 <section class="card h-100">
                     <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Sales overview</span><span class="mini-muted">Last 7 days</span></div>
                     <div class="card-body">
@@ -76,7 +151,7 @@ switch ($page_view) {
                     </div>
                 </section>
             </div>
-            <div class="col-xl-5">
+            <div class="col-xl-4">
                 <section class="card h-100">
                     <div class="card-header d-flex justify-content-between align-items-center"><span class="icon-heading"><i class="bi bi-box-seam" aria-hidden="true"></i>Top-selling parts</span><span class="mini-muted">Last 30 days</span></div>
                     <div class="card-body">
@@ -84,6 +159,61 @@ switch ($page_view) {
                             data-labels="<?= e(json_encode(array_column($tops, 'name'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
                             data-values="<?= e(json_encode(array_map('intval', array_column($tops, 'qty')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
                             <canvas id="parts-chart"></canvas>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xl-3">
+                <section class="card dashboard-calendar-card h-100" aria-label="Shop appointment calendar">
+                    <div class="card-header"><span class="icon-heading"><i class="bi bi-calendar3" aria-hidden="true"></i>Shop calendar</span></div>
+                    <div class="card-body">
+                        <div class="dashboard-calendar-month">
+                            <a class="dashboard-calendar-nav" href="<?= e($calendarLink($calendarMonthStart->modify('-1 month')->format('Y-m'))) ?>" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                            <strong><?= e($calendarMonthStart->format('F Y')) ?></strong>
+                            <a class="dashboard-calendar-nav" href="<?= e($calendarLink($calendarNextMonth->format('Y-m'))) ?>" aria-label="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                        </div>
+                        <div class="dashboard-calendar-grid dashboard-calendar-weekdays" aria-hidden="true">
+                            <?php foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday): ?><span><?= e($weekday) ?></span><?php endforeach; ?>
+                        </div>
+                        <div class="dashboard-calendar-grid dashboard-calendar-days" aria-label="<?= e($calendarMonthStart->format('F Y')) ?>">
+                            <?php for ($blankDay = 1; $blankDay < (int)$calendarMonthStart->format('N'); $blankDay++): ?><span class="dashboard-calendar-blank" aria-hidden="true"></span><?php endfor; ?>
+                            <?php for ($dayNumber = 1; $dayNumber <= (int)$calendarMonthStart->format('t'); $dayNumber++):
+                                $calendarDate = $calendarMonthStart->setDate(
+                                    (int)$calendarMonthStart->format('Y'),
+                                    (int)$calendarMonthStart->format('n'),
+                                    $dayNumber
+                                );
+                                $calendarDateValue = $calendarDate->format('Y-m-d');
+                                $appointmentCount = $calendarAppointmentCounts[$calendarDateValue] ?? 0;
+                                $dayClasses = ['dashboard-calendar-day'];
+                                if ($calendarDateValue === $calendarSelectedDate->format('Y-m-d')) $dayClasses[] = 'is-selected';
+                                if ($calendarDateValue === $calendarToday->format('Y-m-d')) $dayClasses[] = 'is-today';
+                                if ($appointmentCount > 0) $dayClasses[] = 'has-appointments';
+                                $dayLabel = $calendarDate->format('F j, Y');
+                                if ($appointmentCount > 0) $dayLabel .= ', ' . $appointmentCount . ' appointment' . ($appointmentCount === 1 ? '' : 's');
+                            ?>
+                                <a class="<?= e(implode(' ', $dayClasses)) ?>" href="<?= e($calendarLink($calendarMonthValue, $calendarDateValue)) ?>" aria-label="<?= e($dayLabel) ?>" <?= $calendarDateValue === $calendarSelectedDate->format('Y-m-d') ? 'aria-current="date"' : '' ?>>
+                                    <span><?= $dayNumber ?></span><?php if ($appointmentCount > 0): ?><i aria-hidden="true"></i><?php endif; ?>
+                                </a>
+                            <?php endfor; ?>
+                        </div>
+                        <div class="dashboard-calendar-agenda">
+                            <div class="dashboard-calendar-agenda-heading">
+                                <strong><?= e($calendarSelectedDate->format('D, M j')) ?></strong>
+                                <?php if ($calendarCanShowAppointments): ?><span><?= count($calendarSelectedAppointments) ?> shown</span><?php endif; ?>
+                            </div>
+                            <?php if (!$calendarCanShowAppointments): ?>
+                                <p class="dashboard-calendar-empty">Appointment details are limited to managers and mechanics.</p>
+                            <?php elseif (!$calendarSelectedAppointments): ?>
+                                <p class="dashboard-calendar-empty">No appointments scheduled.</p>
+                            <?php else: ?>
+                                <ul>
+                                    <?php foreach ($calendarSelectedAppointments as $appointment): ?>
+                                        <li><time><?= e(date('g:i A', strtotime($appointment['scheduled_at']))) ?></time><span><strong><?= e($appointment['customer']) ?></strong><small><?= e($appointment['make'] . ' ' . $appointment['model']) ?></small></span></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                                <?php if (($calendarAppointmentCounts[$calendarSelectedDate->format('Y-m-d')] ?? 0) > count($calendarSelectedAppointments)): ?><small class="dashboard-calendar-more">More appointments on this day</small><?php endif; ?>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </section>

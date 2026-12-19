@@ -78,11 +78,29 @@ switch ($page_view) {
                     </ul>
                 </div>
             </div>
+            <?php if (can_manage()): ?>
+                <div class="bulk-delete-toolbar">
+                    <label class="bulk-delete-select-all">
+                        <input class="form-check-input" type="checkbox" data-bulk-delete-select-all aria-label="Select all unused inventory parts">
+                        <span>Select</span>
+                    </label>
+                    <form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-bulk-delete-form="inventory" data-confirm="Permanently delete the selected unused parts? This cannot be undone." class="d-inline">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="module" value="inventory">
+                        <input type="hidden" name="action" value="part_delete">
+                        <input type="hidden" name="return_page" value="inventory">
+                        <div data-bulk-delete-values></div>
+                        <button class="btn btn-sm btn-outline-danger" type="submit" data-bulk-delete-button disabled>
+                            <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete selected <span data-bulk-delete-count>(0)</span>
+                        </button>
+                    </form>
+                </div>
+            <?php endif; ?>
             <div class="table-responsive inventory-table-wrap">
-                <table class="table table-striped table-hover inventory-table inventory-stock-table">
+                <table class="table table-striped table-hover inventory-table inventory-stock-table<?= can_manage() ? ' bulk-delete-enabled' : '' ?>">
                     <thead>
                         <tr>
-                            <th>Image</th>
+                            <?php if (can_manage()): ?><th class="bulk-delete-check-column"><span class="visually-hidden">Select</span></th><?php endif; ?>
                             <th>Part / SKU</th>
                             <th>Category</th>
                             <th>Brand</th>
@@ -98,15 +116,27 @@ switch ($page_view) {
                     <tbody>
                         <?php foreach ($parts as $part): ?>
                             <?php $stockFilterStatus = !(int)$part['is_active'] ? 'inactive' : ((int)$part['quantity'] === 0 ? 'out-of-stock' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? 'low-stock' : 'in-stock')); ?>
-                            <tr data-search-row data-stock-status="<?= e($stockFilterStatus) ?>" data-stock-quantity="<?= (int)$part['quantity'] ?>">
-                                <td>
+                            <tr data-search-row data-stock-status="<?= e($stockFilterStatus) ?>" data-stock-quantity="<?= (int)$part['quantity'] ?>"<?= can_manage() ? ' data-bulk-delete-row="' . (int)$part['id'] . '"' : '' ?>>
+                                <?php if (can_manage()): ?>
+                                    <td class="bulk-delete-check-column">
+                                        <?php if ((int)$part['can_delete'] === 1): ?>
+                                            <input class="form-check-input" type="checkbox" value="<?= (int)$part['id'] ?>" data-bulk-delete-checkbox aria-label="Select <?= e($part['name']) ?> for deletion">
+                                        <?php else: ?>
+                                            <input class="form-check-input" type="checkbox" data-bulk-delete-checkbox disabled title="This part has stock or history and cannot be deleted" aria-label="<?= e($part['name']) ?> cannot be deleted">
+                                        <?php endif; ?>
+                                    </td>
+                                <?php endif; ?>
+                                <td class="inventory-part-identity"<?= can_manage() && (int)$part['can_delete'] === 1 ? ' data-bulk-delete-trigger role="button" tabindex="0" aria-label="Select ' . e($part['name']) . ' for deletion"' : '' ?>>
                                     <?php if (!empty($part['image_path'])): ?>
                                         <img class="inv-part-image inv-part-image-compact" src="<?= e(BASE_URL) ?>/<?= e($part['image_path']) ?>" alt="<?= e($part['name']) ?>">
                                     <?php else: ?>
                                         <div class="inv-part-image inv-part-placeholder" title="No image">No img</div>
                                     <?php endif; ?>
+                                    <div class="inventory-part-name">
+                                        <strong><?= e($part['name']) ?></strong>
+                                        <small class="d-block text-muted"><?= e($part['sku']) ?><?= $part['barcode'] ? ' · ' . e($part['barcode']) : '' ?></small>
+                                    </div>
                                 </td>
-                                <td><strong><?= e($part['name']) ?></strong><small class="d-block text-muted"><?= e($part['sku']) ?><?= $part['barcode'] ? ' · ' . e($part['barcode']) : '' ?></small></td>
                                 <td><?= e($part['category']) ?></td>
                                 <td><?= e($part['brand'] ?? '—') ?></td>
                                 <td><?= e($part['supplier_name'] ?? '—') ?></td>
@@ -116,7 +146,7 @@ switch ($page_view) {
                                 <td><?= (int)$part['quantity'] ?> <small class="text-muted">/ reorder <?= (int)$part['reorder_level'] ?></small></td>
                                 <td><?php if (!(int)$part['is_active']): ?><span class="badge badge-soft-red">Inactive</span><?php else: ?><?= (int)$part['quantity'] === 0 ? '<span class="badge badge-soft-red">Out of stock</span>' : ((int)$part['quantity'] <= (int)$part['reorder_level'] ? '<span class="badge badge-soft-amber">Low stock</span>' : '<span class="badge badge-soft-green">In stock</span>') ?><?php endif; ?></td>
                                 <td class="table-actions">
-                                    <div class="d-flex flex-wrap gap-1">
+                                    <div class="inventory-row-actions">
                                         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#partDetails-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">View</button>
                                         <?php if (can_manage() && (int)$part['is_active'] === 1): ?>
                                             <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#partEdit-<?= (int)$part['branch_id'] ?>-<?= (int)$part['id'] ?>">Edit</button>
@@ -136,11 +166,11 @@ switch ($page_view) {
                         <?php endforeach; ?>
                         <?php if ($parts): ?>
                             <tr data-no-results hidden>
-                                <td colspan="11"><div class="empty-state"><b>No matching parts</b>Try another search or stock filter.</div></td>
+                                <td colspan="<?= can_manage() ? '11' : '10' ?>"><div class="empty-state"><b>No matching parts</b>Try another search or stock filter.</div></td>
                             </tr>
                         <?php endif; ?>
                         <?php if (!$parts): ?><tr>
-                                <td colspan="11">
+                                <td colspan="<?= can_manage() ? '11' : '10' ?>">
                                     <div class="empty-state"><b>No inventory records</b>Import the sample database or add parts to get started.</div>
                                 </td>
                             </tr><?php endif; ?>
@@ -163,41 +193,38 @@ switch ($page_view) {
                         <div class="modal-body">
                             <div class="row g-3">
                                 <?php if (!empty($part['image_path'])): ?>
-                                    <div class="col-md-4"><img class="inv-detail-image" src="<?= e(BASE_URL) ?>/<?= e($part['image_path']) ?>" alt="<?= e($part['name']) ?>"></div>
+                                    <div class="col-md-4">
+                                        <div class="inv-detail-visual">
+                                            <img class="inv-detail-image" src="<?= e(BASE_URL) ?>/<?= e($part['image_path']) ?>" alt="<?= e($part['name']) ?>">
+                                        </div>
+                                    </div>
                                 <?php endif; ?>
                                 <div class="<?= !empty($part['image_path']) ? 'col-md-8' : 'col-12' ?>">
-                                    <dl class="row mb-0">
-                                        <dt class="col-sm-4">Part ID</dt>
-                                        <dd class="col-sm-8"><?= (int)$part['id'] ?></dd>
-                                        <dt class="col-sm-4">Part name</dt>
-                                        <dd class="col-sm-8"><?= e($part['name']) ?></dd>
-                                        <dt class="col-sm-4">SKU</dt>
-                                        <dd class="col-sm-8"><?= e($part['sku']) ?></dd>
-                                        <dt class="col-sm-4">Barcode</dt>
-                                        <dd class="col-sm-8"><?= e($part['barcode'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Category</dt>
-                                        <dd class="col-sm-8"><?= e($part['category']) ?></dd>
-                                        <dt class="col-sm-4">Brand</dt>
-                                        <dd class="col-sm-8"><?= e($part['brand'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Supplier</dt>
-                                        <dd class="col-sm-8"><?= e($part['supplier_name'] ?: '—') ?></dd>
-                                        <dt class="col-sm-4">Branch</dt>
-                                        <dd class="col-sm-8"><?= e($part['branch_name']) ?></dd>
-                                        <dt class="col-sm-4">Unit cost</dt>
-                                        <dd class="col-sm-8"><?= money($part['unit_cost']) ?></dd>
-                                        <dt class="col-sm-4">Selling price</dt>
-                                        <dd class="col-sm-8"><?= money($part['selling_price']) ?></dd>
-                                        <dt class="col-sm-4">Quantity</dt>
-                                        <dd class="col-sm-8"><?= (int)$part['quantity'] ?></dd>
-                                        <dt class="col-sm-4">Reorder level</dt>
-                                        <dd class="col-sm-8"><?= (int)$part['reorder_level'] ?></dd>
-                                        <dt class="col-sm-4">Status</dt>
-                                        <dd class="col-sm-8"><?= (int)$part['is_active'] === 1 ? 'Active' : 'Inactive' ?></dd>
-                                        <dt class="col-sm-4">Created</dt>
-                                        <dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['created_at']))) ?></dd>
-                                        <dt class="col-sm-4">Last updated</dt>
-                                        <dd class="col-sm-8"><?= e(date('M j, Y g:i A', strtotime($part['updated_at']))) ?></dd>
-                                    </dl>
+                                    <div class="inv-detail-heading">
+                                        <div>
+                                            <span class="inv-detail-sku"><?= e($part['sku']) ?></span>
+                                            <h6><?= e($part['name']) ?></h6>
+                                        </div>
+                                        <?= (int)$part['is_active'] === 1
+                                            ? '<span class="badge badge-soft-green">Active</span>'
+                                            : '<span class="badge badge-soft-red">Inactive</span>' ?>
+                                    </div>
+                                    <div class="inv-detail-grid">
+                                        <div><span>Barcode</span><strong><?= e($part['barcode'] ?: '—') ?></strong></div>
+                                        <div><span>Category</span><strong><?= e($part['category']) ?></strong></div>
+                                        <div><span>Brand</span><strong><?= e($part['brand'] ?: '—') ?></strong></div>
+                                        <div><span>Supplier</span><strong><?= e($part['supplier_name'] ?: '—') ?></strong></div>
+                                        <div><span>Branch</span><strong><?= e($part['branch_name']) ?></strong></div>
+                                        <div><span>Quantity</span><strong><?= (int)$part['quantity'] ?></strong></div>
+                                        <div><span>Unit cost</span><strong><?= money($part['unit_cost']) ?></strong></div>
+                                        <div><span>Selling price</span><strong><?= money($part['selling_price']) ?></strong></div>
+                                        <div><span>Reorder level</span><strong><?= (int)$part['reorder_level'] ?></strong></div>
+                                        <div><span>Part ID</span><strong>#<?= (int)$part['id'] ?></strong></div>
+                                    </div>
+                                    <div class="inv-detail-dates">
+                                        <span>Created <?= e(date('M j, Y g:i A', strtotime($part['created_at']))) ?></span>
+                                        <span>Updated <?= e(date('M j, Y g:i A', strtotime($part['updated_at']))) ?></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>

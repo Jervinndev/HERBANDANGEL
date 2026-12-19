@@ -1,1 +1,118 @@
-/* User and branch management styles: uses the shared cards and table components. */
+/* User, branch, and permission management styles. */
+
+.admin-management-table {
+    min-width: 860px;
+}
+
+.admin-management-table thead th,
+.admin-management-table tbody td {
+    padding-inline: 14px;
+}
+
+.admin-management-table tbody td {
+    white-space: nowrap;
+}
+
+.admin-management-table tbody td:nth-child(2),
+.admin-management-table tbody td:nth-child(3) {
+    color: #526159;
+}
+
+.admin-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-person-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--pale-green);
+    color: var(--dark-green);
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.admin-person strong {
+    display: block;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.admin-person small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+}
+
+.admin-row-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: max-content;
+}
+
+.admin-row-actions .btn,
+.admin-row-actions form,
+.admin-row-actions form .btn {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.admin-row-actions form {
+    display: inline-flex;
+}
+
+.permissions-table {
+    min-width: 720px;
+}
+
+.permissions-table th:not(:first-child),
+.permissions-table td:not(:first-child) {
+    text-align: center;
+}
+
+.permissions-table tbody tr:hover {
+    background: #F5FAF6;
+}
+
+.permissions-table .form-check-input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    border-color: #AAB7AE;
+    cursor: pointer;
+}
+
+.permissions-table .form-check-input:checked {
+    border-color: var(--green);
+    background-color: var(--green);
+}
+
+.permissions-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.permissions-footer .btn {
+    width: auto;
+}
+
+@media (max-width: 575.98px) {
+    .permissions-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .permissions-footer .btn {
+        width: 100%;
+    }
+}

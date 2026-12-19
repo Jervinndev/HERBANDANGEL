@@ -44,7 +44,7 @@ foreach ($roleMenu as $item) {
 
 
 <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="logoutConfirmModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered logout-confirm-dialog">
         <div class="modal-content logout-confirm-modal">
             <div class="modal-header">
                 <h5 class="modal-title" id="logoutConfirmModalLabel"><i class="bi bi-box-arrow-right text-danger me-2" aria-hidden="true"></i>Confirm logout</h5>
