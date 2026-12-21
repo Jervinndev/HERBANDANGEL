@@ -108,7 +108,7 @@
 
 
 .content {
-    padding: 22px 24px;
+    padding: 22px 22px 10px 10px;
     flex: 1;
     width: 100%;
     max-width: 1600px;

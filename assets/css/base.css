@@ -1,5 +1,27 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+.management-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--soft-border);
+    background: #FBFDFB;
+}
+
+.management-filter-bar .form-label {
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.management-filter-actions {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+}
+
 
 :root {
     --green: #16A34A;
@@ -206,12 +228,12 @@ a:hover {
     font-weight: 700;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
-    padding: 12px
+    padding: 14px 16px
 }
 
 
 .table td {
-    padding: 12px;
+    padding: 14px 16px;
     vertical-align: middle
 }
 
@@ -564,7 +586,6 @@ a:hover {
 .table-actions form {
     margin: 0;
 }
-
 
 .table-actions select.form-select {
     width: auto;

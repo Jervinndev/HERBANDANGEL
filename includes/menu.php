@@ -17,9 +17,9 @@ $menus = [
         ['page' => 'services', 'label' => 'Services', 'icon' => 'bi-tools', 'module' => 'services', 'group' => 'Operations'],
         ['page' => 'schedule', 'label' => 'Schedule', 'icon' => 'bi-calendar3', 'module' => 'schedule', 'group' => 'Operations'],
         ['page' => 'reports', 'label' => 'Reports', 'icon' => 'bi-bar-chart', 'module' => 'reports', 'group' => 'Management'],
-        ['page' => 'users', 'label' => 'Users', 'icon' => 'bi-person-gear', 'module' => 'users', 'group' => 'Management'],
-        ['page' => 'branches', 'label' => 'Branches', 'icon' => 'bi-geo-alt', 'module' => 'branches', 'group' => 'Management'],
-        ['page' => 'settings', 'label' => 'Settings', 'icon' => 'bi-gear', 'module' => 'permissions', 'group' => 'Management'],
+        ['page' => 'users', 'label' => 'User management', 'icon' => 'bi-person-gear', 'module' => 'users', 'group' => 'Management', 'sidebar' => false],
+        ['page' => 'branches', 'label' => 'Branches', 'icon' => 'bi-geo-alt', 'module' => 'branches', 'group' => 'Management', 'sidebar' => false],
+        ['page' => 'settings', 'label' => 'Settings', 'icon' => 'bi-gear', 'module' => 'permissions', 'group' => 'Management', 'sidebar' => false],
         ['page' => 'help', 'label' => 'Help', 'icon' => 'bi-question-circle', 'module' => 'help', 'group' => 'Workspace'],
     ],
     'admin' => [
@@ -34,8 +34,8 @@ $menus = [
         ['page' => 'services', 'label' => 'Services', 'icon' => 'bi-tools', 'module' => 'services', 'group' => 'Operations'],
         ['page' => 'schedule', 'label' => 'Schedule', 'icon' => 'bi-calendar3', 'module' => 'schedule', 'group' => 'Operations'],
         ['page' => 'reports', 'label' => 'Reports', 'icon' => 'bi-bar-chart', 'module' => 'reports', 'group' => 'Management'],
-        ['page' => 'users', 'label' => 'Users', 'icon' => 'bi-person-gear', 'module' => 'users', 'group' => 'Management'],
-        ['page' => 'settings', 'label' => 'Settings', 'icon' => 'bi-gear', 'module' => 'permissions', 'group' => 'Management'],
+        ['page' => 'users', 'label' => 'User management', 'icon' => 'bi-person-gear', 'module' => 'users', 'group' => 'Management', 'sidebar' => false],
+        ['page' => 'settings', 'label' => 'Settings', 'icon' => 'bi-gear', 'module' => 'permissions', 'group' => 'Management', 'sidebar' => false],
         ['page' => 'help', 'label' => 'Help', 'icon' => 'bi-question-circle', 'module' => 'help', 'group' => 'Workspace'],
     ],
     'cashier' => [

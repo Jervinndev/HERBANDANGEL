@@ -1,4 +1,28 @@
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.management-toggle').forEach((toggle) => {
+    toggle.addEventListener('shown.bs.dropdown', () => {
+      document.body.classList.add('management-menu-open');
+    });
+    toggle.addEventListener('hidden.bs.dropdown', () => {
+      document.body.classList.remove('management-menu-open');
+    });
+  });
+  const sidebarStyleKey = 'ham-sidebar-style';
+  const applySidebarStyle = (style) => {
+    const labeled = style === 'labeled';
+    document.body.classList.toggle('sidebar-labeled', labeled);
+    document.querySelectorAll('[data-sidebar-style-label]').forEach((label) => {
+      label.textContent = labeled ? 'Use icon sidebar' : 'Use labeled sidebar';
+    });
+  };
+  applySidebarStyle(window.localStorage.getItem(sidebarStyleKey) || 'compact');
+  document.querySelectorAll('[data-sidebar-style-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextStyle = document.body.classList.contains('sidebar-labeled') ? 'compact' : 'labeled';
+      window.localStorage.setItem(sidebarStyleKey, nextStyle);
+      applySidebarStyle(nextStyle);
+    });
+  });
   document.querySelectorAll('[data-sidebar-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
       const sidebar = document.getElementById(button.dataset.sidebarToggle || 'sidebar');
@@ -24,6 +48,15 @@ document.addEventListener('DOMContentLoaded', () => {
     alert.classList.remove('show');
     window.setTimeout(() => alert.remove(), 180);
     }, 4500);
+  });
+
+  document.querySelectorAll('[data-permission-preset]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const shouldCheck = button.dataset.permissionPreset === 'grant';
+      document.querySelectorAll('input[name^="permissions["][type="checkbox"]').forEach((checkbox) => {
+        checkbox.checked = shouldCheck;
+      });
+    });
   });
 
   document.querySelectorAll('[data-bulk-delete-form]').forEach((form) => {
