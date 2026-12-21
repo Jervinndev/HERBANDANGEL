@@ -6,15 +6,17 @@
 }
 
 .pads {
+    width: 115px;
+    flex: 0 0 115px;
     padding: 20px;
     padding-right: 0px;
 }
 
 .sidebar {
     box-sizing: border-box;
-    width: 75px;
-    flex: 0 0 75px;
-    min-width: 75px;
+    width: 85px;
+    flex: 0 0 85px;
+    min-width: 85px;
     min-height: 100%;
     height: 100%;
     padding: 10px 8px;
@@ -22,8 +24,8 @@
     flex-direction: column;
     position: sticky;
     top: 0;
-    z-index: 10;
-    overflow-x: hidden;
+    z-index: 30;
+    overflow-x: visible;
     border-radius: 14px;
 }
 
@@ -82,7 +84,7 @@
     gap: 7px;
     min-height: 0;
     padding-top: 6px;
-    overflow-x: hidden;
+    overflow-x: visible;
     overflow-y: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -163,6 +165,199 @@
     font-size: 18px;
 }
 
+.management-toggle {
+    flex: 0 0 36px;
+    cursor: pointer;
+}
+
+.management-toggle:hover,
+.management-toggle:focus-visible {
+    background: #DCFCE7;
+    color: var(--green);
+}
+
+.side-management-menu {
+    position: fixed !important;
+    left: 10px !important;
+    top: auto !important;
+    bottom: 84px !important;
+    transform: none !important;
+    min-width: 220px;
+    margin: 0;
+    z-index: 100;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgb(15 23 42 / 14%);
+    padding: 6px;
+}
+
+.side-management-heading {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 6px;
+}
+
+.side-management-heading small {
+    color: #64748B;
+}
+
+.side-management-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-direction: row;
+    text-align: left;
+    border-radius: 8px;
+    color: #475569;
+    padding: 9px 10px;
+}
+
+body.sidebar-labeled .side-management-menu {
+    left: 10px !important;
+    width: 220px;
+    min-width: 220px;
+    max-width: 220px;
+}
+
+body.sidebar-labeled .side-management-menu .side-management-heading {
+    display: flex;
+}
+
+body.sidebar-labeled .side-management-menu .dropdown-item {
+    width: 100%;
+    min-height: 40px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 9px 10px;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.2;
+}
+
+body.sidebar-labeled .side-management-menu .dropdown-item .bi {
+    margin: 0 8px 0 0 !important;
+    font-size: 16px;
+}
+
+.side-management-menu .dropdown-item:hover,
+.side-management-menu .dropdown-item:focus {
+    background: #F0FDF4;
+    color: var(--dark-green);
+}
+
+.side-management-menu .dropdown-item.active {
+    background: #DCFCE7;
+    color: var(--dark-green);
+}
+
+body.sidebar-labeled .pads {
+    width: 235px;
+    flex: 0 0 235px;
+    padding-right: 8px;
+}
+
+body.sidebar-labeled .sidebar {
+    width: 215px;
+    flex-basis: 215px;
+    min-width: 215px;
+}
+
+body.sidebar-labeled .brand-lockup {
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0 8px;
+}
+
+body.sidebar-labeled .brand-copy {
+    display: flex !important;
+    flex-direction: column;
+    line-height: 1.05;
+}
+
+body.sidebar-labeled .brand-copy b {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+body.sidebar-labeled .brand-copy small {
+    color: #64748B;
+    font-size: 9px;
+    margin-top: 3px;
+}
+
+body.sidebar-labeled .sidebar-label {
+    display: block !important;
+    color: #94A3B8;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    padding: 8px 10px 2px;
+    text-transform: uppercase;
+}
+
+body.sidebar-labeled .sidebar .nav-link {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 12px;
+}
+
+body.sidebar-labeled .nav-label {
+    display: block !important;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+body.sidebar-labeled .side-management-menu {
+    left: 223px;
+}
+
+body.management-menu-open .side-management-menu {
+    left: 8px;
+    right: auto;
+    bottom: 84px;
+    width: 95px;
+    min-width: 95px;
+    max-width: 95px;
+    z-index: 50;
+    pointer-events: auto;
+}
+
+body.sidebar-labeled.management-menu-open .side-management-menu {
+    left: 223px;
+    width: 220px;
+    min-width: 220px;
+    max-width: 220px;
+}
+
+body:not(.sidebar-labeled) .side-management-menu .side-management-heading {
+    display: none;
+}
+
+body:not(.sidebar-labeled) .side-management-menu .dropdown-item {
+    justify-content: center;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 58px;
+    padding: 6px 2px;
+    text-align: center;
+    font-size: 10px;
+    line-height: 1.05;
+}
+
+body:not(.sidebar-labeled) .side-management-menu .dropdown-item .bi {
+    margin: 0 0 2px !important;
+    font-size: 17px;
+}
+
+body.sidebar-labeled .side-user {
+    justify-content: flex-start;
+    padding-left: 12px;
+}
+
 .sidebar .logout-link {
     color: #B91C1C;
 }
@@ -187,7 +382,7 @@
         overflow: hidden;
     }
 
-    .pads[data-pos-sidebar] > .sidebar {
+    .pads[data-pos-sidebar]>.sidebar {
         position: relative;
         top: auto;
         height: 100%;
@@ -197,6 +392,13 @@
 }
 
 @media (max-width: 991.98px) {
+
+    .pads {
+        width: 0;
+        flex: 0 0 0;
+        padding: 0px;
+    }
+
     .sidebar.offcanvas-lg {
         position: fixed;
         inset: 0 auto 0 0;
@@ -212,6 +414,32 @@
         visibility: hidden;
         transform: translateX(-100%);
         transition: transform .3s ease-in-out, visibility .3s ease-in-out;
+    }
+
+    body.sidebar-labeled .pads {
+        width: 0;
+        flex: 0 0 0;
+    }
+
+    body.sidebar-labeled .sidebar.offcanvas-lg {
+        width: min(235px, 85vw);
+        max-width: 235px;
+        flex: 0 0 235px;
+        min-width: 235px;
+    }
+
+    body:not(.sidebar-labeled) .sidebar.offcanvas-lg {
+        width: 88px;
+        max-width: 88px;
+        flex: 0 0 88px;
+        min-width: 88px;
+    }
+
+    body.sidebar-labeled .side-management-menu,
+    .side-management-menu {
+        left: 12px;
+        bottom: 92px;
+        max-width: calc(100vw - 24px);
     }
 
     .sidebar.offcanvas-lg.show {

@@ -45,6 +45,7 @@ $message = take_flash();
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | Herb &amp; Angel Motorshop</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="<?= e(BASE_URL) ?>/assets/css/base.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/base.css') ?>" rel="stylesheet">
   <link href="<?= e(BASE_URL) ?>/assets/css/pages/login.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/pages/login.css') ?>" rel="stylesheet">
 </head>

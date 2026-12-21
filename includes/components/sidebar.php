@@ -7,7 +7,7 @@ $roleKey = (string)($user['role_key'] ?? '');
 $roleMenu = $menus[$roleKey] ?? [];
 $visibleMenuGroups = [];
 foreach ($roleMenu as $item) {
-    if (in_array($item['page'], $page_access[$roleKey] ?? [], true) && can_use($item['module'])) {
+    if (($item['sidebar'] ?? true) && in_array($item['page'], $page_access[$roleKey] ?? [], true) && can_use($item['module'])) {
         $visibleMenuGroups[$item['group']][] = $item;
     }
 }
@@ -32,10 +32,43 @@ foreach ($roleMenu as $item) {
             <?php endforeach; ?>
         </nav>
         <div class="sidebar-bottom">
-            <div class="side-user">
-                <span class="avatar" aria-label="<?= e('Signed in as ' . $user['name']) ?>" title="<?= e($user['name']) ?>"><i class="bi bi-person" aria-hidden="true"></i></span>
-                <span class="user-meta"><b><?= e($user['name']) ?></b><small><?= e($user['role_name'] ?? $roleKey) ?></small></span>
-            </div>
+            <?php
+            $managementItems = [];
+            if (can_use('users')) {
+                $managementItems[] = ['page' => 'users', 'label' => 'User management', 'icon' => 'bi-person-gear'];
+            }
+            if (is_owner() && can_use('branches')) {
+                $managementItems[] = ['page' => 'branches', 'label' => 'Branches', 'icon' => 'bi-geo-alt'];
+            }
+            if (can_use('permissions')) {
+                $managementItems[] = ['page' => 'settings', 'label' => 'Settings', 'icon' => 'bi-gear'];
+            }
+            ?>
+            <?php if (!empty($managementItems)): ?>
+                <div class="side-user dropup">
+                    <button class="avatar management-toggle border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Management menu" title="Management">
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                    </button>
+                    <div class="dropdown-menu side-management-menu">
+                        <div class="side-management-heading">
+                            <b><?= e($user['name']) ?></b>
+                            <small><?= e($user['role_name'] ?? ucfirst(str_replace('_', ' ', $roleKey))) ?></small>
+                        </div>
+                        <?php foreach ($managementItems as $managementItem): ?>
+                            <a class="dropdown-item <?= $active_page === $managementItem['page'] ? 'active' : '' ?>" href="<?= e(BASE_URL) ?>/index.php?page=<?= e($managementItem['page']) ?>">
+                                <i class="bi <?= e($managementItem['icon']) ?> me-2" aria-hidden="true"></i><?= e($managementItem['label']) ?>
+                            </a>
+                        <?php endforeach; ?>
+                        <button class="dropdown-item d-flex align-items-center" type="button" data-sidebar-style-toggle>
+                            <i class="bi bi-layout-sidebar me-2" aria-hidden="true"></i><span data-sidebar-style-label>Use labeled sidebar</span>
+                        </button>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="side-user">
+                    <span class="avatar" aria-label="<?= e('Signed in as ' . $user['name']) ?>" title="<?= e($user['name']) ?>"><i class="bi bi-person" aria-hidden="true"></i></span>
+                </div>
+            <?php endif; ?>
             <button class="nav-link logout-link border-0 w-100 text-start" type="button" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal" aria-label="Sign out" title="Sign out"><i class="nav-icon bi bi-box-arrow-right" aria-hidden="true"></i></button>
             <div class="sidebar-foot">HAM · Inventory &amp; Service</div>
         </div>
