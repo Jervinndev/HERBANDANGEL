@@ -35,8 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Choose a password | HAM</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="<?= e(BASE_URL) ?>/assets/js/theme-init.js?v=<?= (int)filemtime(BASE_PATH . '/assets/js/theme-init.js') ?>"></script>
     <link href="<?= e(BASE_URL) ?>/assets/css/base.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/base.css') ?>" rel="stylesheet">
-    <link href="<?= e(BASE_URL) ?>/assets/css/pages/reset-password.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/pages/reset-password.css') ?>" rel="stylesheet">
+    <link href="<?= e(BASE_URL) ?>/assets/css/pages/auth.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/pages/auth.css') ?>" rel="stylesheet">
 </head>
 
 <body class="login-page">

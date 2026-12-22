@@ -63,27 +63,22 @@ switch ($page_view) {
                         </button>
                     <?php endif; ?>
                 </div>
-                <div class="input-group inventory-search-group dropdown">
-                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                    <input class="form-control inv-stock-search" placeholder="Search part, SKU, or barcode" aria-label="Search branch inventory by part name, SKU, or barcode" data-table-search autofocus>
-                    <button class="btn btn-outline-secondary dropdown-toggle inventory-sort-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Sort inventory" title="Sort inventory">
-                        <i class="bi bi-sliders2" aria-hidden="true"></i><span class="inventory-sort-label">Sort</span>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end inventory-sort-menu">
-                        <li><h6 class="dropdown-header">Sort inventory</h6></li>
-                        <li><button class="dropdown-item active" type="button" data-inventory-sort="name-asc" aria-pressed="true">Name: A to Z</button></li>
-                        <li><button class="dropdown-item" type="button" data-inventory-sort="name-desc" aria-pressed="false">Name: Z to A</button></li>
-                        <li><button class="dropdown-item" type="button" data-inventory-sort="stock-asc" aria-pressed="false">Lowest stock</button></li>
-                        <li><button class="dropdown-item" type="button" data-inventory-sort="stock-desc" aria-pressed="false">Highest stock</button></li>
-                    </ul>
-                </div>
-            </div>
-            <?php if (can_manage()): ?>
-                <div class="bulk-delete-toolbar">
-                    <label class="bulk-delete-select-all">
-                        <input class="form-check-input" type="checkbox" data-bulk-delete-select-all aria-label="Select all unused inventory parts">
-                        <span>Select</span>
-                    </label>
+                <div class="inventory-table-actions">
+                    <div class="input-group inventory-search-group dropdown">
+                        <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                        <input class="form-control inv-stock-search" placeholder="Search part, SKU, or barcode" aria-label="Search branch inventory by part name, SKU, or barcode" data-table-search autofocus>
+                        <button class="btn btn-outline-secondary dropdown-toggle inventory-sort-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Sort inventory" title="Sort inventory">
+                            <i class="bi bi-sliders2" aria-hidden="true"></i><span class="inventory-sort-label">Sort</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end inventory-sort-menu">
+                            <li><h6 class="dropdown-header">Sort inventory</h6></li>
+                            <li><button class="dropdown-item active" type="button" data-inventory-sort="name-asc" aria-pressed="true">Name: A to Z</button></li>
+                            <li><button class="dropdown-item" type="button" data-inventory-sort="name-desc" aria-pressed="false">Name: Z to A</button></li>
+                            <li><button class="dropdown-item" type="button" data-inventory-sort="stock-asc" aria-pressed="false">Lowest stock</button></li>
+                            <li><button class="dropdown-item" type="button" data-inventory-sort="stock-desc" aria-pressed="false">Highest stock</button></li>
+                        </ul>
+                    </div>
+                    <?php if (can_manage()): ?>
                     <form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-bulk-delete-form="inventory" data-confirm="Permanently delete the selected unused parts? This cannot be undone." class="d-inline">
                         <?= csrf_field() ?>
                         <input type="hidden" name="module" value="inventory">
@@ -94,13 +89,18 @@ switch ($page_view) {
                             <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete selected <span data-bulk-delete-count>(0)</span>
                         </button>
                     </form>
+                    <?php endif; ?>
                 </div>
-            <?php endif; ?>
+            </div>
             <div class="table-responsive inventory-table-wrap">
                 <table class="table table-striped table-hover inventory-table inventory-stock-table<?= can_manage() ? ' bulk-delete-enabled' : '' ?>">
                     <thead>
                         <tr>
-                            <?php if (can_manage()): ?><th class="bulk-delete-check-column"><span class="visually-hidden">Select</span></th><?php endif; ?>
+                            <?php if (can_manage()): ?>
+                                <th class="bulk-delete-check-column">
+                                    <input class="form-check-input" type="checkbox" data-bulk-delete-select-all aria-label="Select all unused inventory parts">
+                                </th>
+                            <?php endif; ?>
                             <th>Part / SKU</th>
                             <th>Category</th>
                             <th>Brand</th>

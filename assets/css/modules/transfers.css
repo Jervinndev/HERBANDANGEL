@@ -1,8 +1,77 @@
+.transfer-actions {
+    min-width: 280px;
+    white-space: normal;
+}
 
+.transfer-review-note {
+    width: 140px;
+    min-width: 120px;
+    flex: 1 1 120px;
+}
 
 .transfer-item-row {
     display: grid;
-    grid-template-columns: 1fr 100px 34px;
+    grid-template-columns: 48px 1fr 100px 34px;
     gap: 8px;
     margin-bottom: 8px
+}
+
+.transfer-part-preview,
+.transfer-part-preview img,
+.transfer-part-placeholder {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+}
+
+.transfer-part-preview img,
+.transfer-part-placeholder,
+.transfer-history-placeholder {
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--soft-surface);
+}
+
+.transfer-part-placeholder,
+.transfer-history-placeholder {
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+}
+
+.transfer-history-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+}
+
+.transfer-history-item img,
+.transfer-history-placeholder {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    flex: 0 0 32px;
+}
+
+@media (max-width: 575px) {
+    .transfer-item-row {
+        grid-template-columns: 42px 1fr 34px;
+    }
+
+    .transfer-item-row [name="item_quantity[]"] {
+        grid-column: 2;
+    }
+
+    .transfer-item-row [data-remove-row] {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .transfer-part-preview,
+    .transfer-part-preview img,
+    .transfer-part-placeholder {
+        width: 42px;
+        height: 42px;
+    }
 }

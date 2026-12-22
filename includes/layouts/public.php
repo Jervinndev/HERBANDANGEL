@@ -19,7 +19,7 @@ if (!defined('BASE_PATH')) {
       theme: {
         extend: {
           colors: {
-            hamgreen: '#15803D',
+            hamgreen: '#16A34A',
             hamdark: '#14532D',
             hamlight: '#F0FDF4',
             hamamber: '#CA8A04'
@@ -38,28 +38,16 @@ if (!defined('BASE_PATH')) {
   <style>
     html { scroll-behavior: smooth; }
     body { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
-    .hero-grid {
-      background-image:
-        linear-gradient(rgba(20, 83, 45, 0.055) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(20, 83, 45, 0.055) 1px, transparent 1px);
-      background-size: 32px 32px;
-    }
-    .float-slow { animation: float-slow 6s ease-in-out infinite; }
-    @keyframes float-slow {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-8px); }
-    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .float-slow { animation: none; }
     }
   </style>
 </head>
 <body class="min-h-screen bg-hamlight text-slate-800 antialiased">
   <header class="sticky top-0 z-50 border-b border-green-900/10 bg-white/90 backdrop-blur-xl">
     <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-6 lg:px-8" aria-label="Primary navigation">
-      <a href="<?= e(BASE_URL) ?>/index.php" class="flex items-center gap-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-hamgreen focus:ring-offset-2" aria-label="Herb and Angel Motorshop home">
-        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-hamdark text-white shadow-lg shadow-green-900/15">
+      <a href="<?= e(BASE_URL) ?>/index.php" class="flex items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen" aria-label="Herb and Angel Motorshop home">
+        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-hamdark text-white">
           <i data-lucide="wrench" class="h-6 w-6" aria-hidden="true"></i>
         </span>
         <span>
@@ -67,7 +55,7 @@ if (!defined('BASE_PATH')) {
           <span class="block text-[10px] font-bold uppercase tracking-[0.22em] text-hamamber sm:text-xs">Motorshop</span>
         </span>
       </a>
-      <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center gap-2 rounded-xl bg-hamgreen px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-green-800/20 transition hover:-translate-y-0.5 hover:bg-hamdark focus:outline-none focus:ring-2 focus:ring-hamgreen focus:ring-offset-2 sm:px-5">
+      <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center gap-2 rounded-xl bg-hamgreen px-4 py-2.5 text-sm font-bold text-white transition hover:bg-hamdark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen sm:px-5">
         <i data-lucide="log-in" class="h-4 w-4" aria-hidden="true"></i>
         Login
       </a>

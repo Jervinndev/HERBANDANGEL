@@ -45,21 +45,21 @@ switch ($page_view) {
         page_heading('Mechanic schedule', 'Review upcoming appointments and update their status.', can_manage() ? '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appointmentModal">＋ New appointment</button>' : '');
     ?>
         <section class="card">
-            <div class="card-header"><span class="icon-heading"><i class="bi bi-calendar-check" aria-hidden="true"></i>Appointments</span></div>
-            <form method="get" class="management-filter-bar">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-calendar-check" aria-hidden="true"></i>Appointments</span>
+                <form method="get" class="management-filter-bar table-filter-form table-filter-form-nowrap" data-auto-filter-form>
                 <input type="hidden" name="page" value="schedule">
-                <div>
-                    <label class="form-label" for="schedule-status">Status</label>
-                    <select class="form-select" id="schedule-status" name="status">
-                        <option value="">All statuses</option>
-                        <?php foreach (['Scheduled','Confirmed','Completed','Cancelled','No Show'] as $status): ?>
-                            <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e($status) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="table-filter-group" role="group" aria-label="Filter appointments by status">
+                    <?php foreach (['' => 'All', 'Scheduled' => 'Scheduled', 'Confirmed' => 'Confirmed', 'Completed' => 'Completed', 'Cancelled' => 'Cancelled', 'No Show' => 'No show'] as $statusValue => $statusLabel): ?>
+                        <label class="table-filter-chip">
+                            <input type="radio" name="status" value="<?= e($statusValue) ?>"<?php if ($statusFilter === $statusValue): ?> checked<?php endif; ?>>
+                            <span><?= e($statusLabel) ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
                 <?php if (is_owner()): ?>
                 <div>
-                    <label class="form-label" for="schedule-branch">Branch</label>
+                    <label class="visually-hidden" for="schedule-branch">Branch</label>
                     <select class="form-select" id="schedule-branch" name="branch_id">
                         <option value="">All branches</option>
                         <?php foreach ($filterBranches as $branch): ?>
@@ -70,7 +70,7 @@ switch ($page_view) {
                 <?php endif; ?>
                 <?php if (($user['role_key'] ?? '') !== 'mechanic'): ?>
                 <div>
-                    <label class="form-label" for="schedule-mechanic">Mechanic</label>
+                    <label class="visually-hidden" for="schedule-mechanic">Mechanic</label>
                     <select class="form-select" id="schedule-mechanic" name="mechanic_id">
                         <option value="">All mechanics</option>
                         <?php foreach ($filterMechanics as $mechanic): ?>
@@ -80,18 +80,15 @@ switch ($page_view) {
                 </div>
                 <?php endif; ?>
                 <div>
-                    <label class="form-label" for="schedule-date">Date</label>
+                    <label class="visually-hidden" for="schedule-date">Date</label>
                     <input class="form-control" id="schedule-date" type="date" name="date" value="<?= e($dateFilter) ?>">
                 </div>
                 <div>
-                    <label class="form-label" for="schedule-search">Search</label>
+                    <label class="visually-hidden" for="schedule-search">Search</label>
                     <input class="form-control" id="schedule-search" name="q" value="<?= e($searchFilter) ?>" placeholder="Customer, plate, or notes">
                 </div>
-                <div class="management-filter-actions">
-                    <button class="btn btn-primary" type="submit">Filter</button>
-                    <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/index.php?page=schedule">Reset</a>
-                </div>
-            </form>
+                </form>
+            </div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>

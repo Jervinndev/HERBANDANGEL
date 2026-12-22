@@ -1,0 +1,134 @@
+.sales-history-filters>.form-select,
+.sales-history-filters>input:not([type="hidden"]) {
+    width: 100%;
+    min-width: 0;
+    max-width: 240px;
+    flex: 1 1 180px;
+}
+
+.sales-history-filters>.sales-history-search {
+    flex-basis: 220px;
+}
+
+.sales-date-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 300px;
+    max-width: 300px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.sales-date-range .form-control {
+    width: auto;
+    min-width: 0;
+    max-width: 145px;
+    flex: 1 1 0;
+}
+
+.sales-date-range span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+@media (max-width: 575.98px) {
+    .sales-history-filters {
+        flex-direction: column;
+    }
+
+    .sales-history-filters>.form-select,
+    .sales-history-filters>input:not([type="hidden"]) {
+        width: 100%;
+        max-width: none;
+        flex: 1 1 auto;
+    }
+
+    .sales-history-filters .table-filter-group {
+        width: 100%;
+    }
+
+    .sales-date-range {
+        width: 100%;
+        max-width: none;
+        flex: 1 1 auto;
+    }
+
+    .sales-date-range .form-control {
+        max-width: none;
+    }
+}
+
+.sales-customer {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 150px;
+}
+
+.sales-customer strong {
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.sales-customer-avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: -.2px;
+}
+
+.sales-avatar-0 {
+    background: #DCFCE7;
+    color: #166534;
+}
+
+.sales-avatar-1 {
+    background: #DBEAFE;
+    color: #1D4ED8;
+}
+
+.sales-avatar-2 {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.sales-avatar-3 {
+    background: #FCE7F3;
+    color: #9D174D;
+}
+
+.sales-avatar-4 {
+    background: #E0E7FF;
+    color: #3730A3;
+}
+
+html[data-theme="dark"] .sales-avatar-0 {
+    background: #193D2A;
+    color: #9AE6B4;
+}
+
+html[data-theme="dark"] .sales-avatar-1 {
+    background: #17364A;
+    color: #93C5FD;
+}
+
+html[data-theme="dark"] .sales-avatar-2 {
+    background: #463516;
+    color: #FCD34D;
+}
+
+html[data-theme="dark"] .sales-avatar-3 {
+    background: #45243A;
+    color: #F9A8D4;
+}
+
+html[data-theme="dark"] .sales-avatar-4 {
+    background: #302A4B;
+    color: #C4B5FD;
+}

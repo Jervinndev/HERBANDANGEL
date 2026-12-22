@@ -8,11 +8,10 @@ if (!defined('BASE_PATH')) {
 }
 ?>
 <main>
-  <section class="hero-grid relative isolate overflow-hidden">
-    <div class="absolute inset-y-0 right-0 -z-10 w-[58%] bg-[radial-gradient(circle_at_top_right,rgba(21,128,61,0.18),transparent_58%)]"></div>
+  <section class="relative isolate overflow-hidden bg-hamlight">
     <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-28">
       <div class="max-w-3xl">
-        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-green-700/15 bg-white/85 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-hamdark shadow-sm">
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-green-700/15 bg-white/85 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-hamdark">
           <span class="h-2 w-2 rounded-full bg-hamamber"></span>
           Motor parts &amp; repair operations
         </div>
@@ -26,11 +25,11 @@ if (!defined('BASE_PATH')) {
           Manage branches, motorcycle parts, sales, repairs, and job orders in one organized system built for the day-to-day operations of Herb &amp; Angel Motorshop.
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center justify-center gap-2 rounded-xl bg-hamgreen px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-green-800/20 transition hover:-translate-y-1 hover:bg-hamdark focus:outline-none focus:ring-2 focus:ring-hamgreen focus:ring-offset-2">
+          <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center justify-center gap-2 rounded-xl bg-hamgreen px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-hamdark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen">
             <i data-lucide="log-in" class="h-5 w-5" aria-hidden="true"></i>
             Login to continue
           </a>
-          <a href="#features" class="inline-flex items-center justify-center gap-2 rounded-xl border border-green-800/15 bg-white px-6 py-3.5 text-sm font-extrabold text-hamdark shadow-sm transition hover:-translate-y-1 hover:border-hamgreen/40 focus:outline-none focus:ring-2 focus:ring-hamgreen focus:ring-offset-2">
+          <a href="#features" class="inline-flex items-center justify-center gap-2 rounded-xl border border-green-800/15 bg-white px-6 py-3.5 text-sm font-extrabold text-hamdark transition hover:border-hamgreen/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen">
             Explore features
             <i data-lucide="arrow-down" class="h-5 w-5" aria-hidden="true"></i>
           </a>
@@ -38,7 +37,7 @@ if (!defined('BASE_PATH')) {
       </div>
 
       <div class="relative mx-auto w-full max-w-lg">
-        <div class="float-slow absolute -left-5 top-16 z-10 rounded-2xl border border-green-900/10 bg-white p-4 shadow-xl">
+        <div class="absolute -left-5 top-16 z-10 rounded-2xl border border-green-900/10 bg-white p-4">
           <div class="flex items-center gap-3">
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-hamlight text-hamgreen">
               <i data-lucide="package-check" class="h-5 w-5" aria-hidden="true"></i>
@@ -49,13 +48,11 @@ if (!defined('BASE_PATH')) {
             </div>
           </div>
         </div>
-        <div class="rounded-[2rem] border border-green-900/10 bg-hamdark p-3 shadow-2xl shadow-green-950/20 sm:p-4">
-          <div class="relative overflow-hidden rounded-[1.35rem] border border-white/10 bg-[linear-gradient(145deg,#14532D_0%,#15803D_70%,#166534_100%)] px-6 py-10 sm:px-10 sm:py-12">
-            <div class="absolute right-[-18%] top-[-20%] h-52 w-52 rounded-full border-[28px] border-white/5"></div>
-            <div class="absolute bottom-[-35%] left-[-12%] h-48 w-48 rounded-full border-[24px] border-hamamber/10"></div>
+        <div class="rounded-[2rem] border border-green-900/10 bg-hamdark p-3 sm:p-4">
+          <div class="relative overflow-hidden rounded-[1.35rem] border border-white/10 bg-hamgreen px-6 py-10 sm:px-10 sm:py-12">
             <div class="relative flex min-h-72 flex-col justify-between">
               <div class="flex items-start justify-between">
-                <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/12 text-white ring-1 ring-white/15">
+                <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/12 text-white">
                   <i data-lucide="bike" class="h-8 w-8" aria-hidden="true"></i>
                 </span>
                 <span class="rounded-full bg-hamamber px-3 py-1.5 text-xs font-extrabold text-white">HAM</span>
@@ -82,32 +79,32 @@ if (!defined('BASE_PATH')) {
       </div>
 
       <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-hamgreen/30 hover:shadow-xl">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white shadow-lg shadow-green-800/15 transition group-hover:bg-hamdark">
+        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 transition duration-300 hover:border-hamgreen/30">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white transition group-hover:bg-hamdark">
             <i data-lucide="warehouse" class="h-6 w-6" aria-hidden="true"></i>
           </span>
           <h3 class="mt-5 text-lg font-extrabold text-hamdark">Multi-Branch Inventory</h3>
           <p class="mt-2 text-sm leading-6 text-slate-600">Monitor parts and stock levels across every shop branch.</p>
         </article>
 
-        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-hamgreen/30 hover:shadow-xl">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white shadow-lg shadow-green-800/15 transition group-hover:bg-hamdark">
+        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 transition duration-300 hover:border-hamgreen/30">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white transition group-hover:bg-hamdark">
             <i data-lucide="shopping-cart" class="h-6 w-6" aria-hidden="true"></i>
           </span>
           <h3 class="mt-5 text-lg font-extrabold text-hamdark">POS and Billing</h3>
           <p class="mt-2 text-sm leading-6 text-slate-600">Handle branch sales, payments, discounts, and receipts.</p>
         </article>
 
-        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-hamgreen/30 hover:shadow-xl">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white shadow-lg shadow-green-800/15 transition group-hover:bg-hamdark">
+        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 transition duration-300 hover:border-hamgreen/30">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white transition group-hover:bg-hamdark">
             <i data-lucide="wrench" class="h-6 w-6" aria-hidden="true"></i>
           </span>
           <h3 class="mt-5 text-lg font-extrabold text-hamdark">Service and Job Orders</h3>
           <p class="mt-2 text-sm leading-6 text-slate-600">Coordinate repairs, mechanics, services, schedules, and parts.</p>
         </article>
 
-        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-hamgreen/30 hover:shadow-xl">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white shadow-lg shadow-green-800/15 transition group-hover:bg-hamdark">
+        <article class="group rounded-2xl border border-green-900/10 bg-hamlight/60 p-6 transition duration-300 hover:border-hamgreen/30">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-hamgreen text-white transition group-hover:bg-hamdark">
             <i data-lucide="chart-no-axes-combined" class="h-6 w-6" aria-hidden="true"></i>
           </span>
           <h3 class="mt-5 text-lg font-extrabold text-hamdark">Reports and Analytics</h3>
@@ -119,9 +116,9 @@ if (!defined('BASE_PATH')) {
 
   <section id="about" class="bg-hamlight py-16 sm:py-20">
     <div class="mx-auto grid max-w-7xl items-center gap-8 px-5 sm:px-6 lg:grid-cols-[0.42fr_0.58fr] lg:px-8">
-      <div class="flex h-52 items-center justify-center rounded-[2rem] bg-[linear-gradient(135deg,#14532D,#15803D)] text-white shadow-2xl shadow-green-900/15 sm:h-64">
+      <div class="flex h-52 items-center justify-center rounded-[2rem] bg-hamdark text-white sm:h-64">
         <div class="text-center">
-          <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20">
+          <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/10">
             <i data-lucide="map-pin" class="h-8 w-8" aria-hidden="true"></i>
           </span>
           <p class="mt-4 text-sm font-extrabold uppercase tracking-[0.18em] text-green-100">Dalig, Binangonan</p>

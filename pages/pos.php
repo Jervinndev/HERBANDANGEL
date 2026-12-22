@@ -202,19 +202,95 @@ switch ($page_view) {
     <?php break;
     case 'sales':
         [$scope, $params] = branch_scope('t.branch_id');
+        $statusFilter = trim((string)($_GET['status'] ?? ''));
+        $paymentFilter = trim((string)($_GET['payment'] ?? ''));
+        $branchFilter = filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT);
         $customerFilter = filter_input(INPUT_GET, 'customer_id', FILTER_VALIDATE_INT);
-        if ($customerFilter) {
+        $dateFrom = trim((string)($_GET['date_from'] ?? ''));
+        $dateTo = trim((string)($_GET['date_to'] ?? ''));
+        $searchFilter = trim((string)($_GET['q'] ?? ''));
+
+        if (!in_array($statusFilter, ['Completed', 'Voided'], true)) $statusFilter = '';
+        if (!in_array($paymentFilter, ['Cash', 'Credit'], true)) $paymentFilter = '';
+        if ($statusFilter !== '') {
+            $scope .= ' AND t.status=?';
+            $params[] = $statusFilter;
+        }
+        if ($paymentFilter !== '') {
+            $scope .= ' AND t.payment_method=?';
+            $params[] = $paymentFilter;
+        }
+        if ($customerFilter === 0) {
+            $scope .= ' AND t.customer_id IS NULL';
+        } elseif ($customerFilter) {
             $scope .= ' AND t.customer_id=?';
             $params[] = $customerFilter;
         }
-        $stmt = $pdo->prepare("SELECT t.*,b.name branch_name,u.name cashier,c.name customer FROM transactions t JOIN branches b ON b.id=t.branch_id JOIN users u ON u.id=t.cashier_id LEFT JOIN customers c ON c.id=t.customer_id WHERE 1=1{$scope} ORDER BY t.created_at DESC LIMIT 150");
+        if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $dateFrom)) {
+            $scope .= ' AND DATE(t.created_at)>=?';
+            $params[] = $dateFrom;
+        } else {
+            $dateFrom = '';
+        }
+        if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $dateTo)) {
+            $scope .= ' AND DATE(t.created_at)<=?';
+            $params[] = $dateTo;
+        } else {
+            $dateTo = '';
+        }
+        if ($searchFilter !== '') {
+            $scope .= " AND (t.receipt_no LIKE ? OR COALESCE(c.name,'Walk-in') LIKE ? OR u.name LIKE ? OR b.name LIKE ?)";
+            $needle = '%' . $searchFilter . '%';
+            array_push($params, $needle, $needle, $needle, $needle);
+        }
+
+        $stmt = $pdo->prepare("SELECT t.*,b.name branch_name,u.name cashier,c.name customer,c.id customer_id FROM transactions t JOIN branches b ON b.id=t.branch_id JOIN users u ON u.id=t.cashier_id LEFT JOIN customers c ON c.id=t.customer_id WHERE 1=1{$scope} ORDER BY t.created_at DESC LIMIT 150");
         $stmt->execute($params);
         $sales = $stmt->fetchAll();
+        $filterBranches = $pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll();
         page_heading('POS history', 'Review receipts, customer balances, and void completed sales with a recorded reason.');
-        branch_filter($pdo);
     ?>
         <section class="card">
-            <div class="card-header sales-history-card-header d-flex align-items-center justify-content-between gap-3"><span class="icon-heading"><i class="bi bi-receipt" aria-hidden="true"></i>Sales history</span><input class="form-control sales-history-search" placeholder="Search receipts or customers…" data-table-search></div>
+            <div class="card-header table-filter-header sales-history-card-header">
+                <span class="icon-heading"><i class="bi bi-receipt" aria-hidden="true"></i>Sales history</span>
+                <form method="get" class="management-filter-bar table-filter-form table-filter-form-nowrap sales-history-filters" data-auto-filter-form>
+                    <input type="hidden" name="page" value="pos-history">
+                    <?php if ($customerFilter !== false && $customerFilter !== null): ?>
+                        <input type="hidden" name="customer_id" value="<?= (int)$customerFilter ?>">
+                    <?php endif; ?>
+                    <input class="form-control sales-history-search" type="search" name="q" placeholder="Receipt, customer, or cashier" aria-label="Search receipts, customers, or cashiers" value="<?= e($searchFilter) ?>">
+                    <div class="table-filter-group" role="group" aria-label="Filter by status">
+                        <?php foreach (['' => 'All statuses', 'Completed' => 'Completed', 'Voided' => 'Voided'] as $statusValue => $statusLabel): ?>
+                            <label class="table-filter-chip">
+                                <input type="radio" name="status" value="<?= e($statusValue) ?>"<?php if ($statusFilter === $statusValue): ?> checked<?php endif; ?>>
+                                <span><?= e($statusLabel) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="table-filter-group" role="group" aria-label="Filter by payment">
+                        <?php foreach (['' => 'All payments', 'Cash' => 'Cash', 'Credit' => 'Credit'] as $paymentValue => $paymentLabel): ?>
+                            <label class="table-filter-chip">
+                                <input type="radio" name="payment" value="<?= e($paymentValue) ?>"<?php if ($paymentFilter === $paymentValue): ?> checked<?php endif; ?>>
+                                <span><?= e($paymentLabel) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if (is_owner()): ?>
+                        <select class="form-select" id="sales-branch" name="branch_id" aria-label="Filter by branch">
+                            <option value="">All branches</option>
+                            <?php foreach ($filterBranches as $branch): ?>
+                                <?php $branchSelected = (int)$branchFilter === (int)$branch['id']; ?>
+                                <option value="<?= (int)$branch['id'] ?>"<?php if ($branchSelected): ?> selected<?php endif; ?>><?= e($branch['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                    <div class="sales-date-range" role="group" aria-label="Filter by date range">
+                        <input class="form-control" id="sales-date-from" type="date" name="date_from" aria-label="From date" value="<?= e($dateFrom) ?>">
+                        <span aria-hidden="true">to</span>
+                        <input class="form-control" id="sales-date-to" type="date" name="date_to" aria-label="To date" value="<?= e($dateTo) ?>">
+                    </div>
+                </form>
+            </div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -235,7 +311,25 @@ switch ($page_view) {
                                 <td><a href="<?= e(BASE_URL) ?>/index.php?report=receipt&amp;id=<?= (int)$sale['id'] ?>&amp;print=1" target="posReceiptPrintFrame"><?= e($sale['receipt_no']) ?></a></td>
                                 <td><?= e(date('M j, Y g:i A', strtotime($sale['created_at']))) ?></td>
                                 <td><?= e($sale['branch_name']) ?></td>
-                                <td><?= e($sale['customer'] ?? 'Walk-in') ?></td>
+                                <td>
+                                    <?php
+                                    $customerName = trim((string)($sale['customer'] ?? ''));
+                                    $displayCustomer = $customerName !== '' ? $customerName : 'Walk-in';
+                                    $nameParts = preg_split('/\s+/', $displayCustomer, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                                    $initials = 'W';
+                                    if ($nameParts) {
+                                        $initials = mb_strtoupper(mb_substr((string)$nameParts[0], 0, 1));
+                                        if (count($nameParts) > 1) {
+                                            $initials .= mb_strtoupper(mb_substr((string)$nameParts[count($nameParts) - 1], 0, 1));
+                                        }
+                                    }
+                                    $avatarVariant = $customerName !== '' ? ((int)$sale['customer_id'] % 5) : 0;
+                                    ?>
+                                    <div class="sales-customer">
+                                        <span class="sales-customer-avatar sales-avatar-<?= $avatarVariant ?>"><?= e($initials) ?></span>
+                                        <strong><?= e($displayCustomer) ?></strong>
+                                    </div>
+                                </td>
                                 <td><?= e($sale['cashier']) ?></td>
                                 <td><?= money($sale['total']) ?></td>
                                 <td><?= e($sale['payment_method']) ?></td>

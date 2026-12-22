@@ -35,9 +35,17 @@ switch ($page_view) {
         <div class="row g-3">
             <div class="col-xl-6">
                 <section class="card">
-                    <div class="card-header"><span class="icon-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Sales · last 30 days</span></div>
+                    <div class="card-header table-filter-header">
+                        <span class="icon-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Sales · last 30 days</span>
+                        <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#daily-sales-table">
+                            <div>
+                                <label class="visually-hidden" for="daily-sales-search">Search sales by date</label>
+                                <input class="form-control" id="daily-sales-search" type="search" data-table-filter-search placeholder="Search date or sales">
+                            </div>
+                        </form>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table">
+                        <table class="table" id="daily-sales-table">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -45,23 +53,30 @@ switch ($page_view) {
                                     <th>Sales</th>
                                 </tr>
                             </thead>
-                            <tbody><?php foreach ($daily as $d): ?><tr>
+                            <tbody><?php foreach ($daily as $d): ?><tr data-filter-row data-filter-text="<?= e(strtolower(date('M j, Y', strtotime($d['day'])) . ' ' . $d['orders'] . ' ' . $d['sales'])) ?>">
                                         <td><?= e(date('M j, Y', strtotime($d['day']))) ?></td>
                                         <td><?= (int)$d['orders'] ?></td>
                                         <td><?= money($d['sales']) ?></td>
-                                    </tr><?php endforeach;
-                                        if (!$daily): ?><tr>
-                                        <td colspan="3" class="text-center text-muted py-4">No sales data in this period.</td>
-                                    </tr><?php endif; ?></tbody>
+                                    </tr><?php endforeach; ?>
+                                <tr data-filter-empty<?= $daily ? ' hidden' : '' ?>><td colspan="3" class="text-center text-muted py-4">No matching sales data in this period.</td></tr>
+                            </tbody>
                         </table>
                     </div>
                 </section>
             </div>
             <div class="col-xl-6">
                 <section class="card">
-                    <div class="card-header"><span class="icon-heading"><i class="bi bi-boxes" aria-hidden="true"></i>Inventory snapshot</span></div>
+                    <div class="card-header table-filter-header">
+                        <span class="icon-heading"><i class="bi bi-boxes" aria-hidden="true"></i>Inventory snapshot</span>
+                        <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#inventory-snapshot-table">
+                            <div>
+                                <label class="visually-hidden" for="inventory-snapshot-search">Search inventory snapshot</label>
+                                <input class="form-control" id="inventory-snapshot-search" type="search" data-table-filter-search placeholder="Search branch, SKU, or part">
+                            </div>
+                        </form>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table">
+                        <table class="table" id="inventory-snapshot-table">
                             <thead>
                                 <tr>
                                     <th>Branch</th>
@@ -70,12 +85,14 @@ switch ($page_view) {
                                     <th>Stock value</th>
                                 </tr>
                             </thead>
-                            <tbody><?php foreach (array_slice($stockRows, 0, 50) as $s): ?><tr>
+                            <tbody><?php foreach (array_slice($stockRows, 0, 50) as $s): ?><tr data-filter-row data-filter-text="<?= e(strtolower($s['branch'] . ' ' . $s['sku'] . ' ' . $s['name'] . ' ' . $s['category'] . ' ' . $s['quantity'])) ?>">
                                         <td><?= e($s['branch']) ?></td>
                                         <td><?= e($s['sku'] . ' · ' . $s['name']) ?></td>
                                         <td><?= (int)$s['quantity'] ?><?php if ((int)$s['quantity'] <= (int)$s['reorder_level']): ?> <span class="badge badge-soft-amber">Low</span><?php endif; ?></td>
                                         <td><?= money((int)$s['quantity'] * (float)$s['unit_cost']) ?></td>
-                                    </tr><?php endforeach; ?></tbody>
+                                    </tr><?php endforeach; ?>
+                                <tr data-filter-empty<?= $stockRows ? ' hidden' : '' ?>><td colspan="4" class="text-center text-muted py-4">No matching inventory items found.</td></tr>
+                            </tbody>
                         </table>
                     </div>
                 </section>

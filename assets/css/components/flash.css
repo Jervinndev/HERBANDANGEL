@@ -17,7 +17,7 @@
     gap: 11px;
     border: 1px solid var(--border);
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
     color: var(--ink);
     pointer-events: auto;
@@ -67,6 +67,35 @@
 .app-flash-content strong,
 .app-flash-content span {
     display: block;
+}
+
+html[data-theme="dark"] [data-flash-container] .app-flash {
+    background: var(--surface);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .app-flash-content span {
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .app-flash-icon {
+    background: #193D2A;
+    color: #86EFAC;
+}
+
+html[data-theme="dark"] .app-flash-danger .app-flash-icon {
+    background: #451F22;
+    color: #FDA4AF;
+}
+
+html[data-theme="dark"] .app-flash-warning .app-flash-icon {
+    background: #463516;
+    color: #FCD34D;
+}
+
+html[data-theme="dark"] .app-flash-info .app-flash-icon {
+    background: #17364A;
+    color: #7DD3FC;
 }
 
 .app-flash-content strong {

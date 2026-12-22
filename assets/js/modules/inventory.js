@@ -1,4 +1,6 @@
-document.addEventListener('DOMContentLoaded', () => {
+const initializeInventoryPage = () => {
+  if (document.querySelector('.main-column')?.dataset.pageView !== 'inventory') return;
+
   const movementType = document.querySelector('#movement-type');
   const movementCost = document.querySelector('#movement-unit-cost');
   movementType?.addEventListener('change', () => {
@@ -95,4 +97,6 @@ document.addEventListener('DOMContentLoaded', () => {
   previous?.addEventListener('click', () => { page--; updateRows(); });
   next?.addEventListener('click', () => { page++; updateRows(); });
   updateRows();
-});
+};
+
+window.addEventListener('ham:page-loaded', initializeInventoryPage);

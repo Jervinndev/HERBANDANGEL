@@ -1,7 +1,5 @@
-(() => {
-    const search = document.getElementById('customerSearch');
-    const rows = Array.from(document.querySelectorAll('[data-search-row]'));
-    const empty = document.getElementById('customerSearchEmpty');
+const initializeCustomersPage = () => {
+    if (document.querySelector('.main-column')?.dataset.pageView !== 'customers') return;
 
     document.querySelectorAll('.customer-edit-button').forEach((button) => {
         button.addEventListener('click', () => {
@@ -34,18 +32,6 @@
         });
     });
 
-    if (search) {
-        search.addEventListener('input', () => {
-            const query = search.value.trim().toLowerCase();
-            let visible = 0;
+};
 
-            rows.forEach((row) => {
-                const matches = !query || (row.dataset.search || '').includes(query);
-                row.hidden = !matches;
-                if (matches) visible += 1;
-            });
-
-            if (empty) empty.hidden = visible > 0;
-        });
-    }
-})();
+window.addEventListener('ham:page-loaded', initializeCustomersPage);

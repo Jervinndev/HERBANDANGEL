@@ -3,7 +3,6 @@ if (!defined('BASE_PATH')) {
     http_response_code(404);
     exit;
 }
-$roleKey = (string)($user['role_key'] ?? '');
 $branchName = $user['branch_name'] ?? 'All branches';
 if (is_owner()) {
     $branchName = 'All branches';
@@ -29,9 +28,7 @@ if (is_owner()) {
         <div class="top-title"><?= e($title) ?></div>
         <div class="top-subtitle"><?= e($branchName) ?> · <?= e(date('D, M j, Y')) ?></div>
     </div>
-    <div class="topbar-right">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span class="topbar-user"><?= e($user['name']) ?></span>
-        <span class="badge rounded-pill text-bg-success"><?= e($user['role_name'] ?? ucfirst(str_replace('_', ' ', $roleKey))) ?></span>
-    </div>
+    <?php if (in_array($page_view, ['pos', 'receipt-customizer'], true) || $router_error !== null): ?>
+        <div class="topbar-right"><?php require BASE_PATH . '/includes/components/profile-menu.php'; ?></div>
+    <?php endif; ?>
 </header>

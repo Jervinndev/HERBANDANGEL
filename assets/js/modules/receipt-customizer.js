@@ -1,4 +1,6 @@
-(() => {
+const initializeReceiptCustomizerPage = () => {
+  if (document.querySelector('.main-column')?.dataset.pageView !== 'receipt-customizer') return;
+
   const storageKey = 'ham.receipt-customization.v1';
   const defaults = {
     shopName: 'Herb & Angel Motorshop',
@@ -183,4 +185,6 @@
   } else {
     updateReceiptViews();
   }
-})();
+};
+
+window.addEventListener('ham:page-loaded', initializeReceiptCustomizerPage);

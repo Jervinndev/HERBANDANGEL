@@ -69,30 +69,32 @@ Shared helper map:
 
 ## 5. DESIGN MAP
 - CSS files:
-  - `assets/css/base.css`: theme variables, shared buttons, cards, tables, forms, badges, and login styles.
+  - `assets/css/base.css`: light/dark theme variables and shared buttons, cards, tables, forms, and badges.
   - `assets/css/layout.css`: shared app shell, topbar, page content, footer, and responsive layout.
   - `assets/css/components/sidebar.css`: all sidebar appearance, navigation, and responsive/offcanvas rules.
   - `assets/css/print.css`: receipt and print-only rules.
-  - `assets/css/modules/dashboard.css`, `inventory.css`, `transfers.css`, `pos.css`, `jobs.css`: module-specific styles. Customers, schedule, reports, and users currently use shared styles only.
+  - `assets/css/pages/auth.css`: login and password recovery page styles.
+  - `assets/css/modules/`: page-specific styles, including `dashboard.css`, `inventory.css`, `transfers.css`, `pos.css`, `pos-history.css`, `jobs.css`, `customers.css`, `credits.css`, `schedule.css`, `reports.css`, `users.css`, `permissions.css`, `branches.css`, `help.css`, `error.css`, and `receipt-customizer.css`. Keep reusable styles in shared files.
 - JavaScript files:
-  - `assets/js/app.js`: shared sidebar toggle, flash helper, delete confirmation, and `appFetch()` with the CSRF header.
+  - `assets/js/app.js`: shared theme selection/transitions, sidebar toggle, flash helper, delete confirmation, and `appFetch()` with the CSRF header.
+  - `assets/js/theme-init.js`: applies the saved or system theme before page styles render.
   - `assets/js/modules/dashboard.js`: dashboard charts.
   - `assets/js/modules/inventory.js`: stock movement field behavior and inventory search/pagination.
   - `assets/js/modules/transfers.js`: transfer item rows.
   - `assets/js/modules/pos.js`: POS catalog/cart/payment and sales-history search.
   - `assets/js/modules/jobs.js`: job part rows.
-  - Role layouts call `render_page_assets()` from `includes/functions/assets.php` through the `includes/functions.php` aggregator; it loads base/layout/component/print CSS and shared JS, then loads a module file only when it exists. Local assets use `filemtime()` cache versions. Bootstrap bundle, Bootstrap Icons, and Chart.js remain CDN dependencies.
+  - Role layouts call `render_page_assets()` from `includes/functions/assets.php` through the `includes/functions.php` aggregator; it loads base/layout/component/print CSS and shared JS, then loads a module file only when it exists. The `sales` view uses `pos-history.css`, and the `customers` view also loads `credits.css`. Local assets use `filemtime()` cache versions. Bootstrap bundle, Bootstrap Icons, and Chart.js remain CDN dependencies.
 - Logo: `assets/img/logo.png`.
-- Theme variables in `base.css`: `--green` (#16A34A primary), `--green-hover` (#15803D), `--dark-green` (#14532D), `--light-green` (#DCFCE7), `--pale-green` (#F0FDF4), plus shared surface/text/shadow tokens.
-- Sidebar: edit `assets/css/components/sidebar.css`; menu markup is `includes/components/sidebar.php`. Keep sidebar CSS in this one file.
-- Topbar: edit `layout.css`; markup and branch switcher are in `includes/components/topbar.php`.
+- Theme variables in `base.css`: Light, Dark, and System preferences use `ham-theme-preference` in localStorage; shared tokens include `--green`, `--dark-green`, `--surface`, and text/border colors.
+- Sidebar: edit `assets/css/components/sidebar.css`; navigation and the icon-only sidebar toggle markup are in `includes/components/sidebar.php`.
+- Topbar: edit `assets/css/layout.css` for the app shell and responsive layout, `assets/css/components/topbar.css` for profile-menu controls, and `includes/components/topbar.php` for the profile, theme, and management menu.
 - Buttons, tables, cards, forms: edit shared component rules in `base.css`.
 - Dashboard chart sizing: `assets/css/modules/dashboard.css`; chart setup/data handoff: `assets/js/modules/dashboard.js` and `pages/dashboard.php`.
 - Inventory images: `assets/css/modules/inventory.css`; stock form/search behavior: `assets/js/modules/inventory.js`.
 - Transfer and job item rows: `assets/css/modules/transfers.css` and `assets/css/modules/jobs.css`; interactions are in the matching module JS files.
 - POS cards, category chips, order panel, quantity controls, and mobile cart bar: `.pos-*` rules in `assets/css/modules/pos.css`; behavior in `assets/js/modules/pos.js`.
 - Print/receipt: edit `assets/css/print.css`; report HTML helpers are in `reports/lib/pdf-base.php`.
-- Login/recovery pages: `.login-page`, `.login-card` in `base.css`; markup in `login.php`, `forgot-password.php`, `reset-password.php`.
+- Login/recovery pages: `.login-page`, `.login-card` in `assets/css/pages/auth.css`; markup in `login.php`, `forgot-password.php`, `reset-password.php`.
 
 ## 6. HOW TO ADD A NEW MODULE
 1. Add a content-only page at `pages/<module>.php`; keep the `BASE_PATH` direct-access guard and do not add a document shell.

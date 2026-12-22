@@ -34,9 +34,10 @@ function branch_filter(PDO $pdo): void
     if (!is_owner()) return;
     $branches = $pdo->query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY name')->fetchAll();
     $selected = (int)($_GET['branch_id'] ?? 0);
-    echo '<form method="get" class="toolbar mb-3"><input type="hidden" name="page" value="' . e($_GET['page'] ?? 'dashboard') . '"><select class="form-select" name="branch_id" onchange="this.form.submit()"><option value="0">All branches</option>';
+    $page = (string)($_GET['page'] ?? 'dashboard');
+    echo '<form method="get" class="management-filter-bar branch-filter-bar mb-3" data-auto-filter-form><input type="hidden" name="page" value="' . e($page) . '"><div><label class="visually-hidden" for="branch-filter">Branch</label><select class="form-select" id="branch-filter" name="branch_id"><option value="0">All branches</option>';
     foreach ($branches as $branch) {
         echo '<option value="' . (int)$branch['id'] . '"' . ($selected === (int)$branch['id'] ? ' selected' : '') . '>' . e($branch['name']) . '</option>';
     }
-    echo '</select></form>';
+    echo '</select></div></form>';
 }

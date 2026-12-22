@@ -1,1 +1,154 @@
-/* Customer credit page styles: uses the shared cards and table components. */
+/* Customer credit page styles. */
+
+.credit-list {
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.credit-item {
+    display: grid;
+    grid-template-columns: 38px minmax(90px, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--soft-border);
+}
+
+.credit-item:last-child {
+    border-bottom: 0;
+}
+
+.credit-avatar {
+    width: 38px;
+    height: 38px;
+    background: #DCFCE7;
+    color: #166534;
+    font-size: 11px;
+}
+
+.credit-person,
+.credit-balance,
+.credit-due {
+    min-width: 0;
+}
+
+.credit-person strong,
+.credit-person span,
+.credit-balance strong,
+.credit-balance span,
+.credit-due strong,
+.credit-due span {
+    display: block;
+}
+
+.credit-person strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.credit-person span,
+.credit-balance span,
+.credit-due span {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 9px;
+}
+
+.credit-balance,
+.credit-due {
+    grid-column: 2 / 3;
+}
+
+.credit-balance strong {
+    color: var(--dark-green);
+    font-size: 12px;
+}
+
+.credit-due {
+    grid-row: 2;
+}
+
+.credit-due.overdue strong {
+    color: var(--red);
+}
+
+.credit-pay-button {
+    width: auto;
+    grid-column: 3;
+    grid-row: 1 / 3;
+    padding: 7px 9px;
+}
+
+.credit-pay-button .bi {
+    margin-right: 4px;
+}
+
+.credit-empty {
+    min-height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.credit-empty .bi {
+    color: var(--green);
+    font-size: 22px;
+}
+
+@media (max-width: 1199.98px) {
+    .credit-list {
+        max-height: none;
+    }
+
+    .credit-item {
+        grid-template-columns: 38px minmax(120px, 1fr) auto auto;
+    }
+
+    .credit-balance,
+    .credit-due {
+        grid-column: auto;
+        grid-row: 1;
+    }
+
+    .credit-pay-button {
+        grid-column: 4;
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .credit-item {
+        grid-template-columns: 38px minmax(0, 1fr) auto;
+    }
+
+    .credit-balance {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .credit-due {
+        grid-column: 3;
+        grid-row: 2;
+        text-align: right;
+    }
+
+    .credit-pay-button {
+        grid-column: 3;
+        grid-row: 1;
+    }
+}
+
+html[data-theme="dark"] .credit-avatar {
+    background: #193D2A;
+    color: #9AE6B4;
+}
+
+html[data-theme="dark"] .credit-due.overdue strong {
+    color: #FDA4AF;
+}
