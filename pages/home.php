@@ -8,65 +8,49 @@ if (!defined('BASE_PATH')) {
 }
 ?>
 <main>
-  <section class="relative isolate overflow-hidden bg-hamlight">
-    <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-28">
-      <div class="max-w-3xl">
-        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-green-700/15 bg-white/85 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-hamdark">
-          <span class="h-2 w-2 rounded-full bg-hamamber"></span>
-          Motor parts &amp; repair operations
+  <section class="relative isolate overflow-hidden bg-slate-950">
+    <img src="<?= e(BASE_URL) ?>/assets/img/474793251_122222891078025404_6616974252422068011_n.jpg" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover object-center">
+    <div class="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/80 to-slate-950/35"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/20"></div>
+    <div class="relative mx-auto grid min-h-[640px] max-w-7xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-20 md:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-24">
+      <div class="max-w-2xl">
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/20 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.16em] text-green-100 backdrop-blur-sm">
+          <span class="h-2 w-2 rounded-full bg-lime-400"></span>
+          Herb &amp; Angel Motorshop · Dalig, Rizal
         </div>
-        <h1 class="text-4xl font-extrabold leading-[1.08] tracking-tight text-hamdark sm:text-5xl lg:text-6xl">
-          Herb &amp; Angel <span class="text-hamgreen">Motorshop</span>
+        <h1 class="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+          Parts, service, <span class="text-lime-300">&amp; smoother shop days.</span>
         </h1>
-        <p class="mt-5 text-xl font-bold leading-snug text-slate-700 sm:text-2xl">
-          Multi-Branch Inventory and Service Management System
+        <p class="mt-6 max-w-xl text-lg font-semibold leading-8 text-white/90 sm:text-xl">
+          A local motorshop, backed by one organized workspace for every branch.
         </p>
-        <p class="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-          Manage branches, motorcycle parts, sales, repairs, and job orders in one organized system built for the day-to-day operations of Herb &amp; Angel Motorshop.
+        <p class="mt-4 max-w-xl text-base leading-7 text-white/75 sm:text-lg">
+          Keep motorcycle parts, sales, repairs, and job orders connected—so your team can spend less time chasing details and more time helping riders.
         </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center justify-center gap-2 rounded-xl bg-hamgreen px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-hamdark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen">
+          <a href="<?= e(BASE_URL) ?>/login.php" class="inline-flex items-center justify-center gap-2 rounded-xl bg-hamgreen px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-black/20 transition hover:bg-lime-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             <i data-lucide="log-in" class="h-5 w-5" aria-hidden="true"></i>
-            Login to continue
+            Staff login
           </a>
-          <a href="#features" class="inline-flex items-center justify-center gap-2 rounded-xl border border-green-800/15 bg-white px-6 py-3.5 text-sm font-extrabold text-hamdark transition hover:border-hamgreen/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen">
-            Explore features
+          <a href="#features" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur-sm transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            Explore the workspace
             <i data-lucide="arrow-down" class="h-5 w-5" aria-hidden="true"></i>
           </a>
         </div>
+        <div class="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/20 pt-5 text-sm font-semibold text-white/80">
+          <span class="inline-flex items-center gap-2"><i data-lucide="map-pin" class="h-4 w-4 text-lime-300" aria-hidden="true"></i>Dalig, Binangonan, Rizal</span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="settings-2" class="h-4 w-4 text-lime-300" aria-hidden="true"></i>Parts · Sales · Repairs</span>
+        </div>
       </div>
 
-      <div class="relative mx-auto w-full max-w-lg">
-        <div class="absolute -left-5 top-16 z-10 rounded-2xl border border-green-900/10 bg-white p-4">
-          <div class="flex items-center gap-3">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-hamlight text-hamgreen">
-              <i data-lucide="package-check" class="h-5 w-5" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Operations</p>
-              <p class="text-sm font-extrabold text-hamdark">Branch-ready</p>
-            </div>
-          </div>
-        </div>
-        <div class="rounded-[2rem] border border-green-900/10 bg-hamdark p-3 sm:p-4">
-          <div class="relative overflow-hidden rounded-[1.35rem] border border-white/10 bg-hamgreen px-6 py-10 sm:px-10 sm:py-12">
-            <div class="relative flex min-h-72 flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/12 text-white">
-                  <i data-lucide="bike" class="h-8 w-8" aria-hidden="true"></i>
-                </span>
-                <span class="rounded-full bg-hamamber px-3 py-1.5 text-xs font-extrabold text-white">HAM</span>
-              </div>
-              <div>
-                <p class="text-sm font-bold text-green-100/75">Herb &amp; Angel Motorshop</p>
-                <p class="mt-2 max-w-sm text-3xl font-extrabold leading-tight text-white">
-                  Parts, service, and every branch.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <figure class="group relative mx-auto min-h-[340px] w-full max-w-xl overflow-hidden rounded-[1.75rem] border border-white/20 shadow-2xl shadow-black/40 sm:min-h-[430px]">
+        <img src="<?= e(BASE_URL) ?>/assets/img/476902479_122225488694025404_640967221879125569_n.jpg" alt="Herb &amp; Angel Motorshop storefront in the evening" loading="lazy" class="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105">
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-transparent"></div>
+        <figcaption class="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+          <span class="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white backdrop-blur-sm">The shop behind the system</span>
+          <p class="mt-4 max-w-sm text-2xl font-extrabold leading-tight text-white sm:text-3xl">Local roots. Ready for every ride.</p>
+        </figcaption>
+      </figure>
     </div>
   </section>
 
@@ -116,15 +100,10 @@ if (!defined('BASE_PATH')) {
 
   <section id="about" class="bg-hamlight py-16 sm:py-20">
     <div class="mx-auto grid max-w-7xl items-center gap-8 px-5 sm:px-6 lg:grid-cols-[0.42fr_0.58fr] lg:px-8">
-      <div class="flex h-52 items-center justify-center rounded-[2rem] bg-hamdark text-white sm:h-64">
-        <div class="text-center">
-          <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/10">
-            <i data-lucide="map-pin" class="h-8 w-8" aria-hidden="true"></i>
-          </span>
-          <p class="mt-4 text-sm font-extrabold uppercase tracking-[0.18em] text-green-100">Dalig, Binangonan</p>
-          <p class="mt-1 text-xs font-bold text-green-100/75">Rizal</p>
-        </div>
-      </div>
+      <figure class="relative h-52 overflow-hidden rounded-[2rem] border border-green-900/10 shadow-lg sm:h-64">
+        <img src="<?= e(BASE_URL) ?>/assets/img/476902479_122225488694025404_640967221879125569_n.jpg" alt="Herb &amp; Angel Motorshop in Dalig, Binangonan" loading="lazy" class="h-full w-full object-cover object-center">
+        <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 to-transparent px-5 pb-5 pt-12 text-sm font-extrabold text-white">Proudly serving Dalig, Binangonan</figcaption>
+      </figure>
       <div>
         <p class="text-sm font-extrabold uppercase tracking-[0.18em] text-hamamber">About the shop</p>
         <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-hamdark sm:text-4xl">A neighborhood motorcycle parts and repair shop</h2>

@@ -10,11 +10,21 @@ function money(mixed $amount): string
 function page_heading(string $heading, string $description, string $action = ''): void
 {
     global $pdo;
-    $alerts = page_heading_alerts($pdo);
-    $alertCount = count($alerts);
-
     echo '<div class="page-heading"><div><h1>' . e($heading) . '</h1><p>' . e($description) . '</p></div>';
     echo '<div class="page-heading-actions">' . $action . '<div class="page-heading-tools">';
+    render_notification_menu($pdo);
+    require BASE_PATH . '/includes/components/profile-menu.php';
+    echo '</div></div></div>';
+}
+
+function render_notification_menu(PDO $pdo): void
+{
+    static $alerts = null;
+    if ($alerts === null) {
+        $alerts = page_heading_alerts($pdo);
+    }
+    $alertCount = count($alerts);
+
     echo '<div class="dropdown page-heading-notifications">';
     echo '<button class="page-heading-tool notification-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">';
     echo '<i class="bi bi-bell" aria-hidden="true"></i>';
@@ -35,9 +45,6 @@ function page_heading(string $heading, string $description, string $action = '')
         }
     }
     echo '</div></div>';
-
-    require BASE_PATH . '/includes/components/profile-menu.php';
-    echo '</div></div></div>';
 }
 
 function page_heading_alerts(PDO $pdo): array

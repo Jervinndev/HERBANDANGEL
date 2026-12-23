@@ -430,6 +430,26 @@ html[data-theme="dark"] .private-settings-icon {
     border-radius: 4px;
 }
 
+.topbar-home-brand {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px rgb(15 23 42 / 8%);
+}
+
+.topbar .topbar-home-brand img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
 .topbar-right form {
     margin: 0;
 }
@@ -458,6 +478,12 @@ html[data-theme="dark"] .private-settings-icon {
 
     .topbar-right {
         gap: 6px;
+    }
+
+    .topbar-right,
+    .page-heading-actions .page-heading-notifications,
+    .page-heading-actions .profile-menu-dropdown {
+        display: none;
     }
 
 }

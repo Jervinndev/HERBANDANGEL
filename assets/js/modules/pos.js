@@ -36,27 +36,29 @@ const initializePosPage = () => {
 
   const page = document.querySelector('.pos-page[data-pos-page]');
   if (!page) return;
+  const ordersPanel = document.querySelector('#posOrders');
+  if (!ordersPanel) throw new Error('The POS order panel is missing.');
 
   const cards = Array.from(page.querySelectorAll('[data-product-card]'));
   const search = page.querySelector('#product-search');
   const categoryButtons = Array.from(page.querySelectorAll('[data-category-filter]'));
   const productGrid = page.querySelector('#product-grid');
   const emptyResults = page.querySelector('#pos-empty-results');
-  const cartList = page.querySelector('#cart-lines');
-  const cartForm = page.querySelector('#pos-form');
-  const cartJson = page.querySelector('#cart-json');
-  const subtotalOutput = page.querySelector('#cart-subtotal');
-  const discountOutput = page.querySelector('#cart-discount');
-  const totalOutput = page.querySelector('#cart-total');
-  const changeOutput = page.querySelector('#cart-change');
-  const completeButton = page.querySelector('#complete-sale');
-  const paymentInput = page.querySelector('#payment-method');
-  const amountInput = page.querySelector('#amount-paid');
-  const amountLabel = page.querySelector('[data-amount-label]');
-  const customerSelect = page.querySelector('#pos-customer');
-  const dueDate = page.querySelector('#due-date');
-  const creditFields = page.querySelector('#pos-credit-fields');
-  const changeRow = page.querySelector('#pos-change-row');
+  const cartList = ordersPanel.querySelector('#cart-lines');
+  const cartForm = ordersPanel.querySelector('#pos-form');
+  const cartJson = ordersPanel.querySelector('#cart-json');
+  const subtotalOutput = ordersPanel.querySelector('#cart-subtotal');
+  const discountOutput = ordersPanel.querySelector('#cart-discount');
+  const totalOutput = ordersPanel.querySelector('#cart-total');
+  const changeOutput = ordersPanel.querySelector('#cart-change');
+  const completeButton = ordersPanel.querySelector('#complete-sale');
+  const paymentInput = ordersPanel.querySelector('#payment-method');
+  const amountInput = ordersPanel.querySelector('#amount-paid');
+  const amountLabel = ordersPanel.querySelector('[data-amount-label]');
+  const customerSelect = ordersPanel.querySelector('#pos-customer');
+  const dueDate = ordersPanel.querySelector('#due-date');
+  const creditFields = ordersPanel.querySelector('#pos-credit-fields');
+  const changeRow = ordersPanel.querySelector('#pos-change-row');
   const announcer = page.querySelector('#pos-announcer');
   const cart = new Map();
   let selectedCategory = 'all';
@@ -205,8 +207,8 @@ const initializePosPage = () => {
       cartList.append(row);
     });
 
-    const discountInput = page.querySelector('#discount');
-    const discountType = page.querySelector('#discount-type').value;
+    const discountInput = ordersPanel.querySelector('#discount');
+    const discountType = ordersPanel.querySelector('#discount-type').value;
     const rawDiscount = Number(discountInput.value);
     const discountValue = Number.isFinite(rawDiscount) ? Math.max(0, rawDiscount) : 0;
     const hasDiscountValue = discountInput.value.trim() !== '';
@@ -302,11 +304,11 @@ const initializePosPage = () => {
     if (item) setQuantity(id, Number(event.target.value) || 1);
   });
 
-  page.querySelectorAll('[data-payment-choice]').forEach((button) => {
+  ordersPanel.querySelectorAll('[data-payment-choice]').forEach((button) => {
     button.addEventListener('click', () => {
       const isCredit = button.dataset.paymentChoice === 'Credit';
       paymentInput.value = button.dataset.paymentChoice;
-      page.querySelectorAll('[data-payment-choice]').forEach((tab) => {
+      ordersPanel.querySelectorAll('[data-payment-choice]').forEach((tab) => {
         const active = tab === button;
         tab.classList.toggle('is-active', active);
         tab.setAttribute('aria-selected', String(active));
@@ -322,8 +324,8 @@ const initializePosPage = () => {
   });
 
   ['input', 'change'].forEach((eventName) => {
-    page.querySelector('#discount').addEventListener(eventName, renderCart);
-    page.querySelector('#discount-type').addEventListener(eventName, renderCart);
+    ordersPanel.querySelector('#discount').addEventListener(eventName, renderCart);
+    ordersPanel.querySelector('#discount-type').addEventListener(eventName, renderCart);
     amountInput.addEventListener(eventName, renderCart);
     customerSelect.addEventListener(eventName, renderCart);
     dueDate.addEventListener(eventName, renderCart);

@@ -21,6 +21,7 @@ if (!defined('BASE_PATH')) {
     <div class="app-shell admin-app role-app">
         <?php require BASE_PATH . '/includes/components/sidebar.php'; ?>
         <div class="main-column" data-page-view="<?= e($router_error === null ? $page_view : 'error') ?>" <?= $router_error === null && $page_view === 'pos' ? 'data-pos-page' : '' ?>>
+            <?php require BASE_PATH . '/includes/components/topbar.php'; ?>
             <main class="content">
                 <?php require BASE_PATH . '/includes/components/flash.php'; ?>
                 <?php if ($router_error): ?>

@@ -164,7 +164,6 @@
 body.sidebar-labeled .pads {
     width: 235px;
     flex: 0 0 235px;
-    padding-right: 8px;
 }
 
 body.sidebar-labeled .sidebar {
@@ -373,10 +372,13 @@ body.sidebar-labeled .sidebar .logout-link .nav-label {
 
 @media (max-width: 991.98px) {
 
+    .sidebar .sidebar-settings-link {
+        display: none !important;
+    }
+
     .pads {
         width: 0;
         flex: 0 0 0;
-        padding: 0px;
     }
 
     .sidebar.offcanvas-lg {
@@ -404,12 +406,21 @@ body.sidebar-labeled .sidebar .logout-link .nav-label {
     body.sidebar-labeled .sidebar.offcanvas-lg {
         width: min(235px, 85vw);
         max-width: 235px;
-        flex: 0 0 235px;
-        min-width: 235px;
+        flex: 0 0 min(235px, 85vw);
+        min-width: 0;
     }
 
     body.sidebar-labeled .sidebar-heading {
         flex-direction: column;
+    }
+
+    body.sidebar-labeled .side-nav {
+        gap: 5px;
+    }
+
+    body.sidebar-labeled .sidebar-label {
+        padding-top: 5px;
+        padding-bottom: 0;
     }
 
     body.sidebar-labeled .brand-lockup {

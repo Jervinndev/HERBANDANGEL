@@ -218,18 +218,7 @@ switch ($page_view) {
         page_heading('Good ' . (date('G') < 12 ? 'morning' : (date('G') < 18 ? 'afternoon' : 'evening')) . ', ' . $user['name'], 'Here is what is happening across your shop today.');
         branch_filter($pdo);
 ?>
-        <div class="row g-3 mb-4">
-            <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', 'bi-cash-stack', 'metric-card-today-sales'], ['Low-stock items', $lowStock, 'At or below reorder level', 'bi-exclamation-triangle', ''], ['Pending transfers', $pendingTransfers, 'Awaiting review', 'bi-arrow-left-right', ''], ['Active job orders', $activeJobs, 'Pending or in progress', 'bi-wrench-adjustable', ''], ['Overdue credits', $overdue, 'Past their due date', 'bi-credit-card-2-front', '']] as [$label, $value, $note, $icon, $cardClass]): ?>
-                <div class="col-6 col-xl">
-                    <div class="card metric-card <?= e($cardClass) ?>"><span class="metric-icon"><i class="bi <?= e($icon) ?>" aria-hidden="true"></i></span>
-                        <div class="metric-label"><?= e($label) ?></div>
-                        <div class="metric-value"><?= e($value) ?></div>
-                        <div class="metric-note"><?= e($note) ?></div>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        </div>
-        <section class="dashboard-goals-card mb-4" aria-labelledby="dashboard-goals-title">
+  <section class="dashboard-goals-card mb-4" aria-labelledby="dashboard-goals-title">
             <div class="dashboard-goals-main">
                 <div class="dashboard-goals-copy">
                     <span class="dashboard-goals-kicker"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> DAILY SHOP FOCUS</span>
@@ -263,6 +252,17 @@ switch ($page_view) {
                 <p class="dashboard-goals-empty">No operational goals are available for this account.</p>
             <?php endif; ?>
         </section>
+        <div class="row g-3 mb-4">
+            <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', 'bi-cash-stack', 'metric-card-today-sales'], ['Low-stock items', $lowStock, 'At or below reorder level', 'bi-exclamation-triangle', ''], ['Pending transfers', $pendingTransfers, 'Awaiting review', 'bi-arrow-left-right', ''], ['Active job orders', $activeJobs, 'Pending or in progress', 'bi-wrench-adjustable', ''], ['Overdue credits', $overdue, 'Past their due date', 'bi-credit-card-2-front', '']] as [$label, $value, $note, $icon, $cardClass]): ?>
+                <div class="col-6 col-xl">
+                    <div class="card metric-card <?= e($cardClass) ?>"><span class="metric-icon"><i class="bi <?= e($icon) ?>" aria-hidden="true"></i></span>
+                        <div class="metric-label"><?= e($label) ?></div>
+                        <div class="metric-value"><?= e($value) ?></div>
+                        <div class="metric-note"><?= e($note) ?></div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
         <div class="row g-3 mb-4">
             <div class="col-xl-5">
                 <section class="card h-100">

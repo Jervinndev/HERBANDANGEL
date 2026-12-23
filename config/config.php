@@ -36,13 +36,13 @@ if ($baseUrl === null && isset($_SERVER['HTTP_HOST']) && is_string($_SERVER['HTT
 }
 
 if ($baseUrl === null) {
-    $baseUrl = 'http://localhost/HERBANDANGE%20MOTORSHOP';
+    $baseUrl = 'http://localhost/HERBANDANGEL';
 }
 
 $config = [
     'base_url' => $baseUrl,
     'db' => [
-        'host' => getenv('HAM_DB_HOST') ?: '127.0.0.1',
+        'host' => getenv('HAM_DB_HOST') ?: 'localhost',
         'port' => getenv('HAM_DB_PORT') ?: '3306',
         'name' => getenv('HAM_DB_NAME') ?: 'ham_motorshop',
         'user' => getenv('HAM_DB_USER') ?: 'root',

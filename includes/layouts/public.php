@@ -1,13 +1,15 @@
 <?php
+
 declare(strict_types=1);
 
 if (!defined('BASE_PATH')) {
-    http_response_code(404);
-    exit;
+  http_response_code(404);
+  exit;
 }
 ?>
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,20 +38,27 @@ if (!defined('BASE_PATH')) {
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <style>
-    html { scroll-behavior: smooth; }
-    body { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
+      html {
+        scroll-behavior: auto;
+      }
     }
   </style>
 </head>
+
 <body class="min-h-screen bg-hamlight text-slate-800 antialiased">
   <header class="sticky top-0 z-50 border-b border-green-900/10 bg-white/90 backdrop-blur-xl">
     <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-6 lg:px-8" aria-label="Primary navigation">
       <a href="<?= e(BASE_URL) ?>/index.php" class="flex items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hamgreen" aria-label="Herb and Angel Motorshop home">
-        <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-hamdark text-white">
-          <i data-lucide="wrench" class="h-6 w-6" aria-hidden="true"></i>
-        </span>
+        <img src="assets/img/logo - Copy.png" alt="Herb & Angel Motorshop" class="h-10 w-auto sm:h-12">
         <span>
           <span class="block text-sm font-extrabold leading-tight text-hamdark sm:text-base">Herb &amp; Angel</span>
           <span class="block text-[10px] font-bold uppercase tracking-[0.22em] text-hamamber sm:text-xs">Motorshop</span>
@@ -80,4 +89,5 @@ if (!defined('BASE_PATH')) {
     }
   </script>
 </body>
+
 </html>

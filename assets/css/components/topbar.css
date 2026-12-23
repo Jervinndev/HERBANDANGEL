@@ -14,6 +14,13 @@
     margin: 0
 }
 
+.topbar-mobile-tools {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
 .profile-menu {
     min-width: 250px;
     max-height: calc(100vh - 88px);
@@ -105,4 +112,10 @@
 .theme-menu-option.active:focus {
     background: var(--pale-green);
     color: var(--dark-green);
+}
+
+@media (max-width: 991.98px) {
+    .topbar-mobile-tools {
+        display: flex;
+    }
 }

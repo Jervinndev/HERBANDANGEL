@@ -7,7 +7,6 @@
     gap: 8px
 }
 
-
 .pos-product-name {
     font-weight: 600;
     font-size: 12px
@@ -934,6 +933,12 @@
 }
 
 @media (min-width: 992px) {
+
+    body.sidebar-labeled .pads[data-pos-sidebar] {
+        width: 215px;
+        flex: 0 0 215px;
+    }
+
     .pads[data-pos-sidebar] {
         position: sticky;
         top: 0;
@@ -943,7 +948,7 @@
         overflow: hidden;
     }
 
-    .pads[data-pos-sidebar] > .sidebar {
+    .pads[data-pos-sidebar]>.sidebar {
         position: relative;
         top: auto;
         height: 100%;
