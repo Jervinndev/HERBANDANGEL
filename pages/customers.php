@@ -43,12 +43,14 @@ switch ($page_view) {
         <div class="customer-overview mb-3">
             <?php if ($page_view === 'customers'): ?>
             <section class="card customer-directory-card">
-                <div class="card-header customer-card-header">
+                <div class="card-header customer-card-header table-filter-header">
                     <span class="icon-heading"><i class="bi bi-people" aria-hidden="true"></i>Customer directory <span class="customer-count"><?= count($customers) ?></span></span>
-                    <label class="customer-search" for="customerSearch">
-                        <i class="bi bi-search" aria-hidden="true"></i>
-                        <input type="search" id="customerSearch" placeholder="Search customer or phone">
-                    </label>
+                    <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#customer-directory-table">
+                        <label class="customer-search" for="customerSearch">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input type="search" id="customerSearch" data-table-filter-search placeholder="Search customer or phone">
+                        </label>
+                    </form>
                 </div>
                 <?php if (can_manage()): ?>
                 <div class="bulk-delete-toolbar">
@@ -69,7 +71,7 @@ switch ($page_view) {
                 </div>
                 <?php endif; ?>
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover customer-directory-table">
+                    <table class="table table-striped table-hover customer-directory-table" id="customer-directory-table">
                         <thead><tr>
                             <?php if (can_manage()): ?><th class="bulk-delete-check-column"><span class="visually-hidden">Select</span></th><?php endif; ?>
                             <th>Customer</th><th>Phone</th><th>Email</th><th>Motorcycles</th><th>Added</th><th>Actions</th>
@@ -81,7 +83,7 @@ switch ($page_view) {
                                 ? substr((string)$nameParts[0], 0, 1) . substr((string)$nameParts[count($nameParts) - 1], 0, 1)
                                 : substr((string)($nameParts[0] ?? ''), 0, 1));
                         ?>
-                            <tr data-search-row data-search="<?= e(strtolower($customer['name'] . ' ' . $customer['phone'] . ' ' . ($customer['email'] ?? ''))) ?>"<?= can_manage() && (int)$customer['can_delete'] === 1 ? ' data-bulk-delete-row="' . (int)$customer['id'] . '"' : '' ?>>
+                            <tr data-filter-row data-filter-text="<?= e(strtolower($customer['name'] . ' ' . $customer['phone'] . ' ' . ($customer['email'] ?? ''))) ?>"<?= can_manage() && (int)$customer['can_delete'] === 1 ? ' data-bulk-delete-row="' . (int)$customer['id'] . '"' : '' ?>>
                                 <?php if (can_manage()): ?>
                                 <td class="bulk-delete-check-column">
                                     <?php if ((int)$customer['can_delete'] === 1): ?>
@@ -107,7 +109,7 @@ switch ($page_view) {
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if (!$customers): ?><tr><td colspan="<?= can_manage() ? '7' : '6' ?>" class="text-center text-muted py-4">No customers yet.</td></tr><?php endif; ?>
+                        <tr data-filter-empty<?= $customers ? ' hidden' : '' ?>><td colspan="<?= can_manage() ? '7' : '6' ?>" class="text-center text-muted py-4">No matching customers found.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -161,9 +163,17 @@ switch ($page_view) {
         </div>
         <?php if ($page_view === 'customers'): ?>
         <section class="card mb-3">
-            <div class="card-header"><span class="icon-heading"><i class="bi bi-bicycle" aria-hidden="true"></i>Linked motorcycles</span></div>
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-bicycle" aria-hidden="true"></i>Linked motorcycles</span>
+                <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#motorcycles-table">
+                    <div>
+                        <label class="visually-hidden" for="motorcycle-table-search">Search motorcycles</label>
+                        <input class="form-control" id="motorcycle-table-search" type="search" data-table-filter-search placeholder="Search plate, make, model, or customer">
+                    </div>
+                </form>
+            </div>
             <div class="table-responsive">
-                <table class="table">
+                <table class="table" id="motorcycles-table">
                     <thead>
                         <tr>
                             <th>Plate</th>
@@ -174,14 +184,16 @@ switch ($page_view) {
                             <th>Actions</th>
                         </tr>
                     </thead>
-                    <tbody><?php foreach ($motorcycles as $m): ?><tr>
+                    <tbody><?php foreach ($motorcycles as $m): ?><tr data-filter-row data-filter-text="<?= e(strtolower(($m['plate_no'] ?? '') . ' ' . $m['make'] . ' ' . $m['model'] . ' ' . $m['customer'] . ' ' . ($m['year'] ?? ''))) ?>">
                                 <td><?= e($m['plate_no'] ?: 'Not provided') ?></td>
                                 <td><?= e($m['make'] . ' ' . $m['model']) ?></td>
                                 <td><?= e($m['year'] ?: '—') ?></td>
                                 <td><?= e($m['customer']) ?></td>
                                 <td><?php if (in_array('jobs', $rolePages, true)): ?><a href="<?= e(BASE_URL) ?>/index.php?page=jobs&amp;motorcycle_id=<?= (int)$m['id'] ?>">View jobs</a><?php endif; ?></td>
                                 <td class="table-actions"><?php if (can_manage() && (int)$m['can_delete'] === 1): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this motorcycle? This cannot be undone."><?= csrf_field() ?><input type="hidden" name="module" value="customers"><input type="hidden" name="action" value="motorcycle_delete"><input type="hidden" name="motorcycle_id" value="<?= (int)$m['id'] ?>"><input type="hidden" name="return_page" value="customers"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php elseif (can_manage()): ?><span class="mini-muted">History kept</span><?php endif; ?></td>
-                            </tr><?php endforeach; ?></tbody>
+                            </tr><?php endforeach; ?>
+                        <tr data-filter-empty<?= $motorcycles ? ' hidden' : '' ?>><td colspan="6" class="text-center text-muted py-4">No matching motorcycles found.</td></tr>
+                    </tbody>
                 </table>
             </div>
         </section>

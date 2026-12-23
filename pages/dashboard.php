@@ -25,6 +25,97 @@ switch ($page_view) {
         $creditStmt = $pdo->prepare("SELECT COUNT(*) FROM credits c WHERE c.balance > 0 AND c.due_date < CURDATE(){$creditScope}");
         $creditStmt->execute(is_owner() ? [] : [(int)$user['branch_id']]);
         $overdue = (int)$creditStmt->fetchColumn();
+        $dashboardCanOpenPage = static function (string $targetPage) use ($page_routes, $page_access, $roleKey): bool {
+            $route = $page_routes[$targetPage] ?? null;
+            return $route !== null
+                && in_array($targetPage, $page_access[$roleKey] ?? [], true)
+                && can_use($route['module']);
+        };
+        $goalBranchId = is_owner() ? filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT) : null;
+        $dailyGoalUrl = static function (string $targetPage) use ($goalBranchId): string {
+            $query = ['page' => $targetPage];
+            if ($goalBranchId) {
+                $query['branch_id'] = (int)$goalBranchId;
+            }
+            return BASE_URL . '/index.php?' . http_build_query($query);
+        };
+        $dailyGoals = [];
+        if ($dashboardCanOpenPage('jobs')) {
+            $goalActiveJobs = $activeJobs;
+            if (($user['role_key'] ?? '') === 'mechanic') {
+                [$goalJobScope, $goalJobParams] = branch_scope('branch_id');
+                $goalJobParams[] = (int)$user['id'];
+                $goalJobStmt = $pdo->prepare("SELECT COUNT(*) FROM job_orders WHERE status IN ('Pending','In Progress'){$goalJobScope} AND mechanic_id=?");
+                $goalJobStmt->execute($goalJobParams);
+                $goalActiveJobs = (int)$goalJobStmt->fetchColumn();
+            }
+            $dailyGoals[] = [
+                'title' => 'Active job orders',
+                'value' => $goalActiveJobs,
+                'note' => $goalActiveJobs > 0 ? 'Pending or in progress' : 'No active work',
+                'icon' => 'bi-wrench-adjustable',
+                'page' => 'jobs',
+            ];
+        }
+        if ($dashboardCanOpenPage('schedule')) {
+            [$goalScheduleScope, $goalScheduleParams] = branch_scope('a.branch_id');
+            $goalMechanicScope = '';
+            if (($user['role_key'] ?? '') === 'mechanic') {
+                $goalMechanicScope = ' AND a.mechanic_id=?';
+                $goalScheduleParams[] = (int)$user['id'];
+            }
+            $goalScheduleStmt = $pdo->prepare(
+                "SELECT COUNT(*) FROM appointments a
+                 WHERE a.status IN ('Scheduled','Confirmed')
+                   AND a.scheduled_at>=CURDATE()
+                   AND a.scheduled_at<DATE_ADD(CURDATE(), INTERVAL 1 DAY){$goalScheduleScope}{$goalMechanicScope}"
+            );
+            $goalScheduleStmt->execute($goalScheduleParams);
+            $todayAppointments = (int)$goalScheduleStmt->fetchColumn();
+            $dailyGoals[] = [
+                'title' => 'Appointments today',
+                'value' => $todayAppointments,
+                'note' => $todayAppointments > 0 ? 'Scheduled or confirmed' : 'No appointments today',
+                'icon' => 'bi-calendar-check',
+                'page' => 'schedule',
+            ];
+        }
+        if ($dashboardCanOpenPage('inventory')) {
+            $dailyGoals[] = [
+                'title' => 'Low-stock items',
+                'value' => $lowStock,
+                'note' => $lowStock > 0 ? 'At or below reorder level' : 'Stock levels are healthy',
+                'icon' => 'bi-box-seam',
+                'page' => 'inventory',
+            ];
+        }
+        if ($dashboardCanOpenPage('transfers')) {
+            $dailyGoals[] = [
+                'title' => 'Pending transfers',
+                'value' => $pendingTransfers,
+                'note' => $pendingTransfers > 0 ? 'Waiting for review' : 'No pending requests',
+                'icon' => 'bi-arrow-left-right',
+                'page' => 'transfers',
+            ];
+        }
+        if ($dashboardCanOpenPage('pos')) {
+            $dailyGoals[] = [
+                'title' => 'Sales today',
+                'value' => money($todaySales),
+                'note' => 'Completed sales today',
+                'icon' => 'bi-cash-stack',
+                'page' => 'pos',
+            ];
+        }
+        if ($dashboardCanOpenPage('credits')) {
+            $dailyGoals[] = [
+                'title' => 'Overdue credits',
+                'value' => $overdue,
+                'note' => $overdue > 0 ? 'Past their due date' : 'No overdue balances',
+                'icon' => 'bi-credit-card-2-front',
+                'page' => 'credits',
+            ];
+        }
         $salesChartStmt = $pdo->prepare("SELECT DATE(created_at) day, SUM(total) total FROM transactions WHERE status='Completed' AND created_at>=DATE_SUB(CURDATE(), INTERVAL 6 DAY){$scope} GROUP BY DATE(created_at) ORDER BY day");
         $salesChartStmt->execute($params);
         $salesRows = $salesChartStmt->fetchAll();
@@ -138,6 +229,40 @@ switch ($page_view) {
                 </div>
             <?php endforeach; ?>
         </div>
+        <section class="dashboard-goals-card mb-4" aria-labelledby="dashboard-goals-title">
+            <div class="dashboard-goals-main">
+                <div class="dashboard-goals-copy">
+                    <span class="dashboard-goals-kicker"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> DAILY SHOP FOCUS</span>
+                    <h2 id="dashboard-goals-title">Daily shop goals</h2>
+                    <p>Today’s priorities, based on live shop activity.</p>
+                    <?php if ($dailyGoals): ?>
+                        <a class="dashboard-goals-cta" href="<?= e($dailyGoalUrl($dailyGoals[0]['page'])) ?>">
+                            Open <?= e($dailyGoals[0]['title']) ?><i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    <?php endif; ?>
+                </div>
+                <div class="dashboard-goals-art" aria-hidden="true">
+                    <i class="bi bi-gear-wide-connected"></i>
+                    <span><i class="bi bi-check-lg"></i></span>
+                </div>
+            </div>
+            <?php if ($dailyGoals): ?>
+                <div class="dashboard-goals-stats">
+                    <?php foreach ($dailyGoals as $goal): ?>
+                        <a class="dashboard-goal-item" href="<?= e($dailyGoalUrl($goal['page'])) ?>">
+                            <span class="dashboard-goal-icon"><i class="bi <?= e($goal['icon']) ?>" aria-hidden="true"></i></span>
+                            <span class="dashboard-goal-copy">
+                                <span class="dashboard-goal-title"><?= e($goal['title']) ?></span>
+                                <span class="dashboard-goal-note"><?= e($goal['note']) ?></span>
+                            </span>
+                            <strong class="dashboard-goal-value"><?= e($goal['value']) ?></strong>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <p class="dashboard-goals-empty">No operational goals are available for this account.</p>
+            <?php endif; ?>
+        </section>
         <div class="row g-3 mb-4">
             <div class="col-xl-5">
                 <section class="card h-100">

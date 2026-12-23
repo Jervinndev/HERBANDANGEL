@@ -21,9 +21,31 @@ function render_page_assets(string $page, string $type): void
             'assets/css/print.css'
         ]
         : ['assets/js/app.js'];
-    $moduleFile = 'assets/' . $type . '/modules/' . $page . '.' . $type;
-    if (is_file(BASE_PATH . '/' . $moduleFile)) {
-        $files[] = $moduleFile;
+    if ($type === 'css') {
+        $themeScript = 'assets/js/theme-init.js';
+        $themeScriptPath = BASE_PATH . '/' . $themeScript;
+        if (!is_file($themeScriptPath)) {
+            throw new RuntimeException('Required page asset is missing: ' . $themeScript);
+        }
+        $themeScriptVersion = filemtime($themeScriptPath);
+        if ($themeScriptVersion === false) {
+            throw new RuntimeException('Unable to read page asset timestamp: ' . $themeScript);
+        }
+        echo '<script src="' . e(BASE_URL . '/' . $themeScript . '?v=' . $themeScriptVersion) . '"></script>' . PHP_EOL;
+    }
+    $modulePage = $page;
+    if (in_array($page, ['sales', 'pos-history'], true)) {
+        $modulePage = $type === 'css' ? 'pos-history' : 'pos';
+    }
+    $modulePages = [$modulePage];
+    if ($type === 'css' && $page === 'customers') {
+        $modulePages[] = 'credits';
+    }
+    foreach (array_unique($modulePages) as $modulePageName) {
+        $moduleFile = 'assets/' . $type . '/modules/' . $modulePageName . '.' . $type;
+        if (is_file(BASE_PATH . '/' . $moduleFile)) {
+            $files[] = $moduleFile;
+        }
     }
 
     foreach ($files as $file) {

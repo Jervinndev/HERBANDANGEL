@@ -4,28 +4,6 @@
 }
 
 
-.logos-herb {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-
-.logos-herb .images {
-    width: 45px;
-    height: 45px;
-    border-radius: 4px;
-}
-
-
-.brand-mark-large {
-    margin: 0 auto 15px;
-    width: 58px;
-    height: 58px;
-    font-size: 30px
-}
-
-
 .top-avatar {
     width: 34px;
     height: 34px;
@@ -47,8 +25,8 @@
 
 
 .topbar {
-    height: 76px;
-    background: #fff;
+    height: 68px;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -108,7 +86,7 @@
 
 
 .content {
-    padding: 22px 22px 10px 10px;
+    padding: 20px 20px 20px 10px;
     flex: 1;
     width: 100%;
     max-width: 1600px;
@@ -138,17 +116,20 @@
 
 .role-app .topbar {
     display: none;
+    flex: 0 0 68px;
 }
 
 
 @media (max-width: 991.98px) {
     .role-app .main-column>.topbar {
         display: flex;
-        flex: 0 0 76px;
+        flex: 0 0 68px;
     }
 
     .role-app .menu-toggle {
-        display: block !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
     }
 }
 
@@ -169,7 +150,7 @@
 @media(max-width:900px) {
 
     .menu-toggle {
-        display: block
+        display: flex
     }
 
 
@@ -179,7 +160,7 @@
 
 
     .content {
-        padding: 20px 16px
+        padding: 20px 18px
     }
 
 
@@ -188,13 +169,13 @@
     }
 
 
-    .topbar-right>span:not(.status-dot):not(.top-avatar) {
-        display: none
-    }
 }
 
 @media(max-width:575px) {
 
+    .content {
+        padding: 16px 12px;
+    }
 
     .app-footer {
         font-size: 10px
@@ -225,7 +206,7 @@
     position: relative;
     border: 1px solid var(--border);
     border-radius: 11px;
-    background: #fff;
+    background: var(--surface);
     color: #475569;
     font-size: 17px;
     text-decoration: none;
@@ -249,7 +230,7 @@
     padding: 0 4px;
     display: grid;
     place-items: center;
-    border: 2px solid #fff;
+    border: 2px solid var(--surface);
     border-radius: 999px;
     background: #DC2626;
     color: #fff;
@@ -265,7 +246,7 @@
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: 0 14px 36px rgb(15 23 42 / 16%);
 }
 
@@ -292,7 +273,7 @@
     align-items: center;
     gap: 11px;
     border-bottom: 1px solid var(--soft-border);
-    background: #fff;
+    background: var(--surface);
     color: var(--ink);
     text-decoration: none;
 }
@@ -352,7 +333,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: #fff;
+    background: var(--surface);
     color: var(--muted);
     font-size: 11px;
 }
@@ -372,6 +353,48 @@
     background: #F1F5F9;
     color: var(--red);
     font-size: 24px;
+}
+
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .notification-menu,
+html[data-theme="dark"] .notification-item,
+html[data-theme="dark"] .notification-empty,
+html[data-theme="dark"] .page-heading-tool {
+    background-color: var(--surface);
+    color: var(--ink);
+    border-color: var(--border);
+}
+
+html[data-theme="dark"] .topbar-right {
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .top-avatar {
+    background: var(--pale-green);
+    color: var(--dark-green);
+}
+
+html[data-theme="dark"] .page-heading-tool:hover,
+html[data-theme="dark"] .page-heading-tool:focus-visible {
+    border-color: #4B8F61;
+    color: var(--dark-green);
+}
+
+html[data-theme="dark"] .notification-item:hover {
+    background: var(--soft-surface);
+    color: var(--dark-green);
+}
+
+html[data-theme="dark"] .notification-count {
+    border-color: var(--surface);
+}
+
+html[data-theme="dark"] .notification-chevron {
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .private-settings-icon {
+    background: #26333D;
 }
 
 @media (max-width: 575px) {
@@ -426,7 +449,7 @@
     }
 
     .menu-toggle {
-        display: block;
+        display: flex;
     }
 
     .branch-switcher {
@@ -437,10 +460,6 @@
         gap: 6px;
     }
 
-    .topbar .topbar-right>span.topbar-user,
-    .topbar .topbar-right>span.badge {
-        display: inline-flex;
-    }
 }
 
 @media (max-width: 575px) {
@@ -477,30 +496,10 @@
         min-width: 0;
     }
 
-    .topbar .topbar-right>span.topbar-user {
-        display: inline-block;
-        max-width: 45px;
-        font-size: 10px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
+}
 
-    .topbar .topbar-right>span.badge {
-        display: inline-flex;
-        font-size: 8px;
-        padding: .3em .5em;
-    }
-
-    .topbar-right .status-dot {
-        display: none;
-    }
-
-    .topbar-right button {
-        padding: .25rem .4rem;
-    }
-
-    .topbar-right button .ms-1 {
-        display: none !important;
+@media (min-width: 992px) {
+    body:not(.sidebar-labeled) .role-app .content {
+        padding-left: 20px;
     }
 }

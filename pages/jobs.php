@@ -58,21 +58,21 @@ switch ($page_view) {
         );
     ?>
         <section class="card">
-            <div class="card-header"><span class="icon-heading"><i class="bi bi-wrench-adjustable" aria-hidden="true"></i>Repair queue</span></div>
-            <form method="get" class="management-filter-bar">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-wrench-adjustable" aria-hidden="true"></i>Repair queue</span>
+                <form method="get" class="management-filter-bar table-filter-form table-filter-form-nowrap" data-auto-filter-form>
                 <input type="hidden" name="page" value="jobs">
-                <div>
-                    <label class="form-label" for="job-status">Status</label>
-                    <select class="form-select" id="job-status" name="status">
-                        <option value="">All statuses</option>
-                        <?php foreach (['Pending','In Progress','Completed','Released'] as $status): ?>
-                            <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e($status) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="table-filter-group" role="group" aria-label="Filter jobs by status">
+                    <?php foreach (['' => 'All', 'Pending' => 'Pending', 'In Progress' => 'In progress', 'Completed' => 'Completed', 'Released' => 'Released'] as $statusValue => $statusLabel): ?>
+                        <label class="table-filter-chip">
+                            <input type="radio" name="status" value="<?= e($statusValue) ?>"<?php if ($statusFilter === $statusValue): ?> checked<?php endif; ?>>
+                            <span><?= e($statusLabel) ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
                 <?php if (is_owner()): ?>
                 <div>
-                    <label class="form-label" for="job-branch">Branch</label>
+                    <label class="visually-hidden" for="job-branch">Branch</label>
                     <select class="form-select" id="job-branch" name="branch_id">
                         <option value="">All branches</option>
                         <?php foreach ($filterBranches as $branch): ?>
@@ -83,7 +83,7 @@ switch ($page_view) {
                 <?php endif; ?>
                 <?php if (($user['role_key'] ?? '') !== 'mechanic'): ?>
                 <div>
-                    <label class="form-label" for="job-mechanic">Mechanic</label>
+                    <label class="visually-hidden" for="job-mechanic">Mechanic</label>
                     <select class="form-select" id="job-mechanic" name="mechanic_id">
                         <option value="">All mechanics</option>
                         <?php foreach ($filterMechanics as $mechanic): ?>
@@ -93,14 +93,11 @@ switch ($page_view) {
                 </div>
                 <?php endif; ?>
                 <div>
-                    <label class="form-label" for="job-search">Search</label>
+                    <label class="visually-hidden" for="job-search">Search</label>
                     <input class="form-control" id="job-search" name="q" value="<?= e($searchFilter) ?>" placeholder="Job, customer, plate, or work">
                 </div>
-                <div class="management-filter-actions">
-                    <button class="btn btn-primary" type="submit">Filter</button>
-                    <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/index.php?page=jobs">Reset</a>
-                </div>
-            </form>
+                </form>
+            </div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -200,8 +197,25 @@ switch ($page_view) {
         page_heading('Service list & pricing', 'Maintain the labor catalog, estimated durations, and warranty coverage.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#serviceModal">＋ Add service</button>');
     ?>
         <section class="card">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-tools" aria-hidden="true"></i>Service catalog</span>
+                <form class="management-filter-bar table-filter-form table-filter-form-nowrap" data-table-filter-form data-table-filter-target="#services-table">
+                    <div class="table-filter-group" role="group" aria-label="Filter services by status">
+                        <?php foreach (['' => 'All', 'active' => 'Active', 'inactive' => 'Inactive'] as $statusValue => $statusLabel): ?>
+                            <label class="table-filter-chip">
+                                <input type="radio" name="service_status" data-table-filter-key="status" value="<?= e($statusValue) ?>"<?= $statusValue === '' ? ' checked' : '' ?>>
+                                <span><?= e($statusLabel) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div>
+                        <label class="visually-hidden" for="service-table-search">Search services</label>
+                        <input class="form-control" id="service-table-search" type="search" data-table-filter-search placeholder="Search service, branch, or description">
+                    </div>
+                </form>
+            </div>
             <div class="table-responsive">
-                <table class="table table-striped">
+                <table class="table table-striped" id="services-table">
                     <thead>
                         <tr>
                             <th>Service</th>
@@ -213,7 +227,7 @@ switch ($page_view) {
                             <th>State / actions</th>
                         </tr>
                     </thead>
-                    <tbody><?php foreach ($services as $s): ?><tr>
+                    <tbody><?php foreach ($services as $s): ?><tr data-filter-row data-filter-text="<?= e(strtolower($s['name'] . ' ' . ($s['branch'] ?? 'All branches') . ' ' . ($s['description'] ?? ''))) ?>" data-status="<?= (int)$s['is_active'] === 1 ? 'active' : 'inactive' ?>">
                                 <td class="fw-semibold"><?= e($s['name']) ?></td>
                                 <td><?= e($s['branch'] ?? 'All branches') ?></td>
                                 <td><?= e($s['description'] ?? '—') ?></td>
@@ -226,12 +240,9 @@ switch ($page_view) {
                                     <?php if ((int)$s['can_delete'] === 1): ?><form method="post" action="<?= e(BASE_URL) ?>/actions.php" data-confirm="Permanently delete this unused service?"><?= csrf_field() ?><input type="hidden" name="module" value="jobs"><input type="hidden" name="action" value="service_delete"><input type="hidden" name="service_id" value="<?= (int)$s['id'] ?>"><input type="hidden" name="return_page" value="services"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form><?php else: ?><span class="mini-muted align-self-center">History kept</span><?php endif; ?>
                                 </div><?php else: ?><span class="mini-muted ms-1">Shared</span><?php endif; ?>
                                 </td>
-                            </tr><?php endforeach;
-                                if (!$services): ?><tr>
-                                <td colspan="7">
-                                    <div class="empty-state">No services configured.</div>
-                                </td>
-                            </tr><?php endif; ?></tbody>
+                            </tr><?php endforeach; ?>
+                        <tr data-filter-empty<?= $services ? ' hidden' : '' ?>><td colspan="7" class="text-center text-muted py-4">No matching services found.</td></tr>
+                    </tbody>
                 </table>
             </div>
         </section>

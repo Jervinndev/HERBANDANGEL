@@ -43,6 +43,10 @@
     background: #f3f6f3;
 }
 
+html[data-theme="dark"] .receipt-preview-stage {
+    background: #202B24;
+}
+
 
 .receipt-custom-preview {
     width: 100%;

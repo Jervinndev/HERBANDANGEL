@@ -23,6 +23,33 @@ switch ($page_view) {
         }
         page_heading('User management', 'Create staff accounts for permitted branches, assign roles, and deactivate accounts when access should end.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal">＋ Add user</button>');
     ?><section class="card">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-people" aria-hidden="true"></i>Staff users</span>
+                <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#users-table">
+                    <div class="table-filter-group" role="group" aria-label="Filter users by status">
+                        <?php foreach (['' => 'All', 'active' => 'Active', 'inactive' => 'Inactive'] as $statusValue => $statusLabel): ?>
+                            <label class="table-filter-chip">
+                                <input type="radio" name="user_status" data-table-filter-key="status" value="<?= e($statusValue) ?>"<?= $statusValue === '' ? ' checked' : '' ?>>
+                                <span><?= e($statusLabel) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div>
+                        <label class="visually-hidden" for="user-role-filter">Filter by role</label>
+                        <select class="form-select" id="user-role-filter" data-table-filter-key="role">
+                            <option value="">All roles</option>
+                            <option value="super_admin">Super Admin</option>
+                            <option value="admin">Admin</option>
+                            <option value="cashier">Cashier</option>
+                            <option value="mechanic">Mechanic</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="visually-hidden" for="user-table-search">Search users</label>
+                        <input class="form-control" id="user-table-search" type="search" data-table-filter-search placeholder="Search name, email, or branch">
+                    </div>
+                </form>
+            </div>
             <?php if (can_manage()): ?>
                 <div class="bulk-delete-toolbar">
                     <label class="bulk-delete-select-all">
@@ -42,7 +69,7 @@ switch ($page_view) {
                 </div>
             <?php endif; ?>
             <div class="table-responsive">
-                <table class="table table-striped admin-management-table">
+                <table class="table table-striped admin-management-table" id="users-table">
                     <thead>
                         <tr>
                             <?php if (can_manage()): ?><th class="bulk-delete-check-column"><span class="visually-hidden">Select</span></th><?php endif; ?>
@@ -60,7 +87,7 @@ switch ($page_view) {
                         $initials = strtoupper(count($nameParts) > 1
                             ? substr((string)$nameParts[0], 0, 1) . substr((string)$nameParts[count($nameParts) - 1], 0, 1)
                             : substr((string)($nameParts[0] ?? ''), 0, 1));
-                    ?><tr<?= can_manage() && (int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1 ? ' data-bulk-delete-row="' . (int)$u['id'] . '"' : '' ?>>
+                    ?><tr data-filter-row data-filter-text="<?= e(strtolower($u['name'] . ' ' . $u['email'] . ' ' . ($u['branch_name'] ?? '') . ' ' . $u['role_name'])) ?>" data-status="<?= (int)$u['is_active'] === 1 ? 'active' : 'inactive' ?>" data-role="<?= e($u['role_key']) ?>"<?= can_manage() && (int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1 ? ' data-bulk-delete-row="' . (int)$u['id'] . '"' : '' ?>>
                                 <?php if (can_manage()): ?>
                                     <td class="bulk-delete-check-column">
                                         <?php if ((int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1): ?>
@@ -70,7 +97,7 @@ switch ($page_view) {
                                         <?php endif; ?>
                                     </td>
                                 <?php endif; ?>
-                                <td<?= can_manage() && (int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1 ? ' data-bulk-delete-trigger role="button" tabindex="0" aria-label="Select ' . e($u['name']) . ' for deletion"' : ' class="bulk-delete-not-eligible"' ?>><div class="admin-person"><span class="admin-person-avatar"><?= e($initials ?: '?') ?></span><div><strong><?= e($u['name']) ?></strong><small><?= e($u['email']) ?></small></div></div></td>
+                                <td<?= can_manage() && (int)$u['id'] !== (int)$user['id'] && (int)$u['can_delete'] === 1 ? ' data-bulk-delete-trigger role="button" tabindex="0" aria-label="Select ' . e($u['name']) . ' for deletion"' : ' class="bulk-delete-not-eligible"' ?>><div class="admin-person"><span class="admin-person-avatar" aria-hidden="true"><?= e($initials ?: '?') ?></span><strong><?= e($u['name']) ?></strong></div></td>
                                 <td><?= e($u['email']) ?></td>
                                 <td><?= e($u['branch_name'] ?? 'All branches') ?></td>
                                 <td><?= e($u['role_name']) ?></td>
@@ -89,7 +116,9 @@ switch ($page_view) {
                                         <?php endif; ?>
                                     </div>
                                 </td>
-                            </tr><?php endforeach; ?>                            </tbody>
+                            </tr><?php endforeach; ?>
+                        <tr data-filter-empty<?= $users ? ' hidden' : '' ?>><td colspan="<?= can_manage() ? '8' : '7' ?>" class="text-center text-muted py-4">No matching users. Adjust the filters and try again.</td></tr>
+                    </tbody>
                 </table>
             </div>
         </section>
@@ -120,8 +149,25 @@ switch ($page_view) {
         $branches = $pdo->query('SELECT b.*,COUNT(DISTINCT u.id) staff_count FROM branches b LEFT JOIN users u ON u.branch_id=b.id GROUP BY b.id ORDER BY b.name')->fetchAll();
         page_heading('Branch management', 'Maintain locations and branch access for the centralized inventory workspace.', '<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#branchModal">＋ Add branch</button>');
     ?><section class="card">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-geo-alt" aria-hidden="true"></i>Branch locations</span>
+                <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#branches-table">
+                    <div class="table-filter-group" role="group" aria-label="Filter branches by status">
+                        <?php foreach (['' => 'All', 'active' => 'Active', 'inactive' => 'Inactive'] as $statusValue => $statusLabel): ?>
+                            <label class="table-filter-chip">
+                                <input type="radio" name="branch_status" data-table-filter-key="status" value="<?= e($statusValue) ?>"<?= $statusValue === '' ? ' checked' : '' ?>>
+                                <span><?= e($statusLabel) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div>
+                        <label class="visually-hidden" for="branch-table-search">Search branches</label>
+                        <input class="form-control" id="branch-table-search" type="search" data-table-filter-search placeholder="Search name, code, or address">
+                    </div>
+                </form>
+            </div>
             <div class="table-responsive">
-                <table class="table table-striped admin-management-table">
+                <table class="table table-striped admin-management-table" id="branches-table">
                     <thead>
                         <tr>
                             <th>Branch</th>
@@ -133,7 +179,7 @@ switch ($page_view) {
                             <th>Actions</th>
                         </tr>
                     </thead>
-                    <tbody><?php foreach ($branches as $b): ?><tr>
+                    <tbody><?php foreach ($branches as $b): ?><tr data-filter-row data-filter-text="<?= e(strtolower($b['name'] . ' ' . $b['code'] . ' ' . $b['address'] . ' ' . ($b['phone'] ?? ''))) ?>" data-status="<?= (int)$b['is_active'] === 1 ? 'active' : 'inactive' ?>">
                                 <td class="fw-semibold"><?= e($b['name']) ?></td>
                                 <td><?= e($b['code']) ?></td>
                                 <td><?= e($b['address']) ?></td>
@@ -146,7 +192,9 @@ switch ($page_view) {
                                         <form class="d-inline" method="post" action="<?= e(BASE_URL) ?>/actions.php"><?= csrf_field() ?><input type="hidden" name="module" value="users"><input type="hidden" name="action" value="branch_toggle"><input type="hidden" name="branch_id" value="<?= (int)$b['id'] ?>"><input type="hidden" name="return_page" value="branches"><button class="btn btn-sm btn-outline-secondary" type="submit" <?= (int)$b['is_active'] === 1 ? 'data-confirm="Deactivate this branch? Its inventory and history will be kept."' : '' ?>><?= (int)$b['is_active'] === 1 ? 'Deactivate' : 'Activate' ?></button></form>
                                     </div>
                                 </td>
-                            </tr><?php endforeach; ?></tbody>
+                            </tr><?php endforeach; ?>
+                        <tr data-filter-empty<?= $branches ? ' hidden' : '' ?>><td colspan="7" class="text-center text-muted py-4">No matching branches. Adjust the filters and try again.</td></tr>
+                    </tbody>
                 </table>
             </div>
         </section>
@@ -173,8 +221,17 @@ switch ($page_view) {
         page_heading('Activity log', 'A traceable record of sign-ins, sales, inventory updates, and administrative actions.');
         branch_filter($pdo);
     ?><section class="card">
+            <div class="card-header table-filter-header">
+                <span class="icon-heading"><i class="bi bi-activity" aria-hidden="true"></i>Recent activity</span>
+                <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#activity-table">
+                    <div>
+                        <label class="visually-hidden" for="activity-table-search">Search activity</label>
+                        <input class="form-control" id="activity-table-search" type="search" data-table-filter-search placeholder="Search user, action, or details">
+                    </div>
+                </form>
+            </div>
             <div class="table-responsive">
-                <table class="table table-striped permissions-table">
+                <table class="table table-striped permissions-table" id="activity-table">
                     <thead>
                         <tr>
                             <th>Date / time</th>
@@ -185,17 +242,16 @@ switch ($page_view) {
                             <th>Details</th>
                         </tr>
                     </thead>
-                    <tbody><?php foreach ($logs as $log): ?><tr>
+                    <tbody><?php foreach ($logs as $log): ?><tr data-filter-row data-filter-text="<?= e(strtolower(date('M j, Y g:i A', strtotime($log['created_at'])) . ' ' . ($log['user_name'] ?? 'System') . ' ' . ($log['branch_name'] ?? '') . ' ' . $log['action'] . ' ' . trim(($log['entity_type'] ?? '') . ' ' . ($log['entity_id'] ?? '')) . ' ' . ($log['details'] ?? ''))) ?>">
                                 <td><?= e(date('M j, Y g:i A', strtotime($log['created_at']))) ?></td>
                                 <td><?= e($log['user_name'] ?? 'System') ?></td>
                                 <td><?= e($log['branch_name'] ?? '—') ?></td>
                                 <td><?= e($log['action']) ?></td>
                                 <td><?= e(trim(($log['entity_type'] ?? '') . ' ' . ($log['entity_id'] ?? ''))) ?></td>
                                 <td><?= e($log['details'] ?? '—') ?></td>
-                            </tr><?php endforeach;
-                                if (!$logs): ?><tr>
-                                <td colspan="6" class="text-center text-muted py-4">No activity recorded yet.</td>
-                            </tr><?php endif; ?></tbody>
+                            </tr><?php endforeach; ?>
+                        <tr data-filter-empty<?= $logs ? ' hidden' : '' ?>><td colspan="6" class="text-center text-muted py-4">No matching activity found.</td></tr>
+                    </tbody>
                 </table>
             </div>
         </section><?php break;

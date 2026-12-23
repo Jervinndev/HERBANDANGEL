@@ -1,0 +1,57 @@
+/* Permission management styles. */
+
+.permissions-table {
+    min-width: 720px;
+}
+
+.permissions-table th:not(:first-child),
+.permissions-table td:not(:first-child) {
+    text-align: center;
+}
+
+.permissions-table tbody tr:hover {
+    background: #F5FAF6;
+}
+
+.permissions-table .form-check-input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    border-color: #AAB7AE;
+    cursor: pointer;
+}
+
+.permissions-table .form-check-input:checked {
+    border-color: var(--green);
+    background-color: var(--green);
+}
+
+.permissions-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.permissions-footer .btn {
+    width: auto;
+}
+
+@media (max-width: 575.98px) {
+    .permissions-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .permissions-footer .btn {
+        width: 100%;
+    }
+}
+
+html[data-theme="dark"] .permissions-table tbody tr:hover {
+    background: #24372B;
+}
+
+html[data-theme="dark"] .permissions-table .form-check-input {
+    border-color: #75867A;
+}

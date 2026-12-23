@@ -46,14 +46,15 @@ $message = take_flash();
   <title>Sign in | Herb &amp; Angel Motorshop</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="<?= e(BASE_URL) ?>/assets/js/theme-init.js?v=<?= (int)filemtime(BASE_PATH . '/assets/js/theme-init.js') ?>"></script>
   <link href="<?= e(BASE_URL) ?>/assets/css/base.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/base.css') ?>" rel="stylesheet">
-  <link href="<?= e(BASE_URL) ?>/assets/css/pages/login.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/pages/login.css') ?>" rel="stylesheet">
+  <link href="<?= e(BASE_URL) ?>/assets/css/pages/auth.css?v=<?= (int)filemtime(BASE_PATH . '/assets/css/pages/auth.css') ?>" rel="stylesheet">
 </head>
 
 <body class="login-page">
   <main class="login-card">
-    <div class="logos-herb" style="align-items: center; justify-content: center; display: flex;">
-      <img class="images" style="width: 48px; height: 48px; align-items: center; justify-content: center; display: flex; margin-bottom: 15px;" src="<?= e(BASE_URL) ?>/assets/img/logo.png" alt="Herb &amp; Angel Motorshop logo">
+    <div class="login-logo">
+      <img src="<?= e(BASE_URL) ?>/assets/img/logo.png" alt="Herb &amp; Angel Motorshop logo">
     </div>
     <p class="eyebrow text-center">DALIG · BINANGONAN, RIZAL</p>
     <h1 class="text-center">Herb &amp; Angel<br><span>Motorshop</span></h1>
@@ -71,7 +72,7 @@ $message = take_flash();
           <i class="bi bi-eye" aria-hidden="true"></i>
         </button>
       </div>
-      <button class="btn btn-primary w-100 py-2" type="submit">Sign in</button>
+      <button class="btn btn-primary w-100 py-3 mt-2" type="submit">Sign in</button>
     </form>
     <div class="text-center mt-3"><a href="<?= e(BASE_URL) ?>/forgot-password.php" class="small text-success">Forgot your password?</a></div>
   </main>

@@ -36,26 +36,8 @@ function page_heading(string $heading, string $description, string $action = '')
     }
     echo '</div></div>';
 
-    if (can_manage()) {
-        $settingsUrl = BASE_URL . '/index.php?page=settings';
-        echo '<a class="page-heading-tool" href="' . e($settingsUrl) . '" aria-label="Settings and access controls" title="Settings">';
-        echo '<i class="bi bi-gear" aria-hidden="true"></i></a>';
-    } else {
-        echo '<button class="page-heading-tool" type="button" data-bs-toggle="modal" data-bs-target="#settingsPermissionModal" aria-label="Settings are private" title="Settings">';
-        echo '<i class="bi bi-gear" aria-hidden="true"></i></button>';
-    }
+    require BASE_PATH . '/includes/components/profile-menu.php';
     echo '</div></div></div>';
-
-    if (!can_manage()) {
-        echo '<div class="modal fade" id="settingsPermissionModal" tabindex="-1" aria-labelledby="settingsPermissionModalLabel" aria-hidden="true">';
-        echo '<div class="modal-dialog modal-dialog-centered settings-permission-dialog"><div class="modal-content settings-permission-modal">';
-        echo '<div class="modal-header border-0 pb-0"><button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button></div>';
-        echo '<div class="modal-body text-center pt-0"><span class="private-settings-icon"><i class="bi bi-lock-fill" aria-hidden="true"></i></span>';
-        echo '<h2 class="h5 mt-3" id="settingsPermissionModalLabel">Private settings</h2>';
-        echo '<p class="text-muted mb-0">You need permission to open access controls. Please ask an Admin or Super Admin.</p></div>';
-        echo '<div class="modal-footer border-0 justify-content-center pt-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Got it</button></div>';
-        echo '</div></div></div>';
-    }
 }
 
 function page_heading_alerts(PDO $pdo): array
