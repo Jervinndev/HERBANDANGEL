@@ -45,6 +45,21 @@
       container.scrollTop = container.scrollHeight;
     };
     const composeForm = page.querySelector('.chat-compose');
+    const textarea = composeForm ? composeForm.querySelector('textarea[name="message"]') : null;
+    if (textarea) {
+      const resizeTextarea = () => {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(textarea.scrollHeight, 180)}px`;
+      };
+      textarea.addEventListener('input', resizeTextarea);
+      textarea.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          if (textarea.value.trim()) composeForm.requestSubmit();
+        }
+      });
+      resizeTextarea();
+    }
     const actionsUrl = composeForm ? composeForm.action : '';
     const messagesUrl = actionsUrl ? actionsUrl.replace(/\/actions\.php$/, '/chat-messages.php') : '/chat-messages.php';
     const refresh = () => fetch(messagesUrl, {credentials:'same-origin'})

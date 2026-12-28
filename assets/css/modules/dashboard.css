@@ -33,6 +33,11 @@
     color: rgb(255 255 255 / 84%);
 }
 
+html[data-theme="dark"] .card.metric-card-today-sales {
+    border-color: #16A34A;
+    background: #16A34A;
+}
+
 .dashboard-calendar-card .card-body {
     display: flex;
     flex-direction: column;
