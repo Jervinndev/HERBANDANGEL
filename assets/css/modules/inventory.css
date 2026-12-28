@@ -535,6 +535,11 @@ html[data-theme="dark"] .inventory-table.table-hover>tbody>tr:hover>* {
         flex-direction: column;
     }
 
+    .inventory-stock-filters {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
     .inventory-search-group {
         width: 100%;
         max-width: none;

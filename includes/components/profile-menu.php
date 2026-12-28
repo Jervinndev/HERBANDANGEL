@@ -7,6 +7,21 @@ if (!defined('BASE_PATH')) {
 global $active_page;
 $profileUser = current_user();
 $roleName = $profileUser['role_name'] ?? ucfirst(str_replace('_', ' ', (string)($profileUser['role_key'] ?? '')));
+$profileBranchName = (string)($profileUser['branch_name'] ?? 'All branches');
+if (is_owner()) {
+    $profileBranchName = 'All branches';
+    $selectedProfileBranch = filter_input(INPUT_GET, 'branch_id', FILTER_VALIDATE_INT);
+    if ($selectedProfileBranch) {
+        $selectedProfileBranchStmt = $pdo->prepare('SELECT name FROM branches WHERE id=? AND is_active=1');
+        $selectedProfileBranchStmt->execute([$selectedProfileBranch]);
+        $selectedProfileBranchName = $selectedProfileBranchStmt->fetchColumn();
+        if ($selectedProfileBranchName !== false) {
+            $profileBranchName = (string)$selectedProfileBranchName;
+        }
+    } elseif (in_array($active_page, ['pos', 'inventory'], true)) {
+        $profileBranchName = 'Select branch';
+    }
+}
 $profileMenuItems = [];
 if (can_use('users')) {
     $profileMenuItems[] = ['page' => 'users', 'label' => 'User management', 'icon' => 'bi-person-gear'];
@@ -23,6 +38,7 @@ if (is_owner() && can_use('branches')) {
         <div class="profile-menu-heading">
             <strong><?= e($profileUser['name']) ?></strong>
             <small><?= e($roleName) ?></small>
+            <span class="profile-menu-branch"><i class="bi bi-geo-alt" aria-hidden="true"></i> <?= e($profileBranchName) ?></span>
         </div>
         <?php foreach ($profileMenuItems as $menuItem): ?>
             <a class="dropdown-item <?= $active_page === $menuItem['page'] ? 'active' : '' ?>" href="<?= e(BASE_URL) ?>/index.php?page=<?= e($menuItem['page']) ?>">

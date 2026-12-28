@@ -13,9 +13,9 @@ verify_csrf();
 $module = (string)($_POST['module'] ?? '');
 $action = (string)($_POST['action'] ?? '');
 $returnPage = (string)($_POST['return_page'] ?? 'dashboard');
-$returnPages = ['dashboard', 'inventory', 'transfers', 'pos', 'pos-history', 'customers', 'credits', 'jobs', 'services', 'schedule', 'reports', 'users', 'branches', 'settings', 'help'];
+$returnPages = ['dashboard', 'inventory', 'transfers', 'pos', 'pos-history', 'customers', 'credits', 'jobs', 'services', 'schedule', 'reports', 'audit-logs', 'chat', 'users', 'branches', 'settings', 'help'];
 if (!in_array($returnPage, $returnPages, true)) $returnPage = 'dashboard';
-$allowedModules = ['auth', 'inventory', 'transfers', 'pos', 'customers', 'credits', 'jobs', 'schedule', 'users'];
+$allowedModules = ['auth', 'inventory', 'transfers', 'pos', 'customers', 'credits', 'jobs', 'schedule', 'users', 'chat'];
 $actionRoutes = [
     'part_create' => ['inventory', 'inventory'],
     'part_update' => ['inventory', 'inventory'],
@@ -49,6 +49,7 @@ $actionRoutes = [
     'branch_toggle' => ['users', 'branches'],
     'branch_update' => ['users', 'branches'],
     'permissions_save' => ['users', 'permissions'],
+    'chat_send' => ['chat', 'chat'],
 ];
 
 try {

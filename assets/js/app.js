@@ -518,11 +518,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('submit', (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement)
-      || !form.matches('form[data-auto-filter-form]')
-      || form.method.toLowerCase() !== 'get') {
+    if (event.defaultPrevented) return;
+    if (!(form instanceof HTMLFormElement)) return;
+
+    if (form.method.toLowerCase() === 'post') {
+      const actionUrl = new URL(form.action || window.location.href, window.location.href);
+      if (actionUrl.origin !== window.location.origin || !actionUrl.pathname.endsWith('/actions.php')) return;
+
+      event.preventDefault();
+      const submitButtons = Array.from(form.querySelectorAll('[type="submit"]'));
+      submitButtons.forEach((button) => { button.disabled = true; });
+      const executeAction = async () => {
+        try {
+          const response = await window.appFetch(actionUrl.href, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          });
+          if (new URL(response.url).pathname.endsWith('/login.php')) {
+            window.location.assign(response.url);
+            return;
+          }
+          await response.text();
+          const destination = new URL(response.url || actionUrl.href, window.location.href);
+          await navigateToPage(destination, true);
+        } catch (error) {
+          console.error('The form action could not be submitted in-app.', error);
+          form.submit();
+        } finally {
+          submitButtons.forEach((button) => { button.disabled = false; });
+        }
+      };
+      executeAction();
       return;
     }
+
+    if (!form.matches('form[data-auto-filter-form]')) return;
 
     const url = new URL(form.action || window.location.href, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.endsWith('/index.php')) return;

@@ -149,9 +149,11 @@ switch ($page_view) {
         $calendarSelectedValue = $_GET['calendar_day'] ?? '';
         if (is_string($calendarSelectedValue) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $calendarSelectedValue)) {
             $requestedCalendarDate = DateTimeImmutable::createFromFormat('!Y-m-d', $calendarSelectedValue);
-            if ($requestedCalendarDate
+            if (
+                $requestedCalendarDate
                 && $requestedCalendarDate->format('Y-m-d') === $calendarSelectedValue
-                && $requestedCalendarDate->format('Y-m') === $calendarMonthValue) {
+                && $requestedCalendarDate->format('Y-m') === $calendarMonthValue
+            ) {
                 $calendarSelectedDate = $requestedCalendarDate;
             }
         }
@@ -218,7 +220,8 @@ switch ($page_view) {
         page_heading('Good ' . (date('G') < 12 ? 'morning' : (date('G') < 18 ? 'afternoon' : 'evening')) . ', ' . $user['name'], 'Here is what is happening across your shop today.');
         branch_filter($pdo);
 ?>
-  <section class="dashboard-goals-card mb-4" aria-labelledby="dashboard-goals-title">
+        <h2 class="section-title">Dashboard overview</h2>
+        <section class="dashboard-goals-card mb-4" aria-labelledby="dashboard-goals-title">
             <div class="dashboard-goals-main">
                 <div class="dashboard-goals-copy">
                     <span class="dashboard-goals-kicker"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> DAILY SHOP FOCUS</span>
@@ -252,6 +255,7 @@ switch ($page_view) {
                 <p class="dashboard-goals-empty">No operational goals are available for this account.</p>
             <?php endif; ?>
         </section>
+        <h2 class="section-title">Operational snapshot</h2>
         <div class="row g-3 mb-4">
             <?php foreach ([['Today’s sales', money($todaySales), 'Completed sales today', 'bi-cash-stack', 'metric-card-today-sales'], ['Low-stock items', $lowStock, 'At or below reorder level', 'bi-exclamation-triangle', ''], ['Pending transfers', $pendingTransfers, 'Awaiting review', 'bi-arrow-left-right', ''], ['Active job orders', $activeJobs, 'Pending or in progress', 'bi-wrench-adjustable', ''], ['Overdue credits', $overdue, 'Past their due date', 'bi-credit-card-2-front', '']] as [$label, $value, $note, $icon, $cardClass]): ?>
                 <div class="col-6 col-xl">
@@ -263,6 +267,7 @@ switch ($page_view) {
                 </div>
             <?php endforeach; ?>
         </div>
+        <h2 class="section-title">Sales &amp; shop activity</h2>
         <div class="row g-3 mb-4">
             <div class="col-xl-5">
                 <section class="card h-100">
@@ -368,7 +373,9 @@ switch ($page_view) {
                                     </tr>
                                 <?php endforeach; ?>
                                 <?php if (!$recentSales): ?>
-                                    <tr><td colspan="4" class="text-center text-muted py-4">No completed sales yet.</td></tr>
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-4">No completed sales yet.</td>
+                                    </tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>
@@ -398,7 +405,9 @@ switch ($page_view) {
                                     </tr>
                                 <?php endforeach; ?>
                                 <?php if (!$lowStockParts): ?>
-                                    <tr><td colspan="<?= is_owner() ? 4 : 3 ?>" class="text-center text-muted py-4">No low-stock parts to show.</td></tr>
+                                    <tr>
+                                        <td colspan="<?= is_owner() ? 4 : 3 ?>" class="text-center text-muted py-4">No low-stock parts to show.</td>
+                                    </tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>
@@ -406,6 +415,6 @@ switch ($page_view) {
                 </section>
             </div>
         </div>
-    <?php
+<?php
         break;
 }

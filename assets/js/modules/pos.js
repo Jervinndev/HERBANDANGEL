@@ -48,7 +48,6 @@ const initializePosPage = () => {
   const cartForm = ordersPanel.querySelector('#pos-form');
   const cartJson = ordersPanel.querySelector('#cart-json');
   const subtotalOutput = ordersPanel.querySelector('#cart-subtotal');
-  const discountOutput = ordersPanel.querySelector('#cart-discount');
   const totalOutput = ordersPanel.querySelector('#cart-total');
   const changeOutput = ordersPanel.querySelector('#cart-change');
   const completeButton = ordersPanel.querySelector('#complete-sale');
@@ -207,18 +206,7 @@ const initializePosPage = () => {
       cartList.append(row);
     });
 
-    const discountInput = ordersPanel.querySelector('#discount');
-    const discountType = ordersPanel.querySelector('#discount-type').value;
-    const rawDiscount = Number(discountInput.value);
-    const discountValue = Number.isFinite(rawDiscount) ? Math.max(0, rawDiscount) : 0;
-    const hasDiscountValue = discountInput.value.trim() !== '';
-    const discount = discountType === 'percent'
-      ? Math.round((subtotal * Math.min(discountValue, 100) / 100) * 100) / 100
-      : discountValue;
-    const discountValid = hasDiscountValue && rawDiscount >= 0 && (discountType === 'percent'
-      ? discountValue <= 100
-      : discount <= subtotal);
-    const total = Math.max(0, subtotal - discount);
+    const total = subtotal;
     const paid = Number(amountInput.value) || 0;
     const hasPaidValue = amountInput.value.trim() !== '' && Number.isFinite(Number(amountInput.value)) && paid >= 0;
     const isCredit = paymentInput.value === 'Credit';
@@ -229,7 +217,6 @@ const initializePosPage = () => {
     );
 
     subtotalOutput.textContent = formatMoney(subtotal);
-    discountOutput.textContent = `−${formatMoney(discount)}`;
     totalOutput.textContent = formatMoney(total);
     changeOutput.textContent = formatMoney(isCredit ? 0 : Math.max(0, paid - total));
     page.querySelector('#pos-mobile-total').textContent = formatMoney(total);
@@ -239,11 +226,9 @@ const initializePosPage = () => {
       quantity: item.quantity
     })));
     completeButton.disabled = cart.size === 0
-      || !discountValid
       || !hasPaidValue
       || (!isCredit && paid < total)
       || !creditValid;
-    discountInput.setCustomValidity(discountValid ? '' : 'Discount cannot exceed the subtotal or 100 percent.');
     updateProductButtons();
   };
 
@@ -324,8 +309,6 @@ const initializePosPage = () => {
   });
 
   ['input', 'change'].forEach((eventName) => {
-    ordersPanel.querySelector('#discount').addEventListener(eventName, renderCart);
-    ordersPanel.querySelector('#discount-type').addEventListener(eventName, renderCart);
     amountInput.addEventListener(eventName, renderCart);
     customerSelect.addEventListener(eventName, renderCart);
     dueDate.addEventListener(eventName, renderCart);

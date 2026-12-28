@@ -11,6 +11,7 @@ switch ($page_view) {
     case 'pos':
         $branch = (int)($user['branch_id'] ?? ($_GET['branch_id'] ?? 0));
         if (is_owner() && !$branch) $branch = (int)$pdo->query('SELECT id FROM branches WHERE is_active=1 ORDER BY id LIMIT 1')->fetchColumn();
+        $posBranches = is_owner() ? $pdo->query('SELECT id,name FROM branches WHERE is_active=1 ORDER BY name')->fetchAll() : [];
         $stmt = $pdo->prepare('SELECT p.id,p.name,p.sku,p.barcode,p.category,p.image_path,p.selling_price,p.reorder_level,bi.quantity FROM parts p JOIN branch_inventory bi ON bi.part_id=p.id WHERE p.is_active=1 AND bi.branch_id=? ORDER BY p.name');
         $stmt->execute([$branch]);
         $products = $stmt->fetchAll();
@@ -46,6 +47,17 @@ switch ($page_view) {
                             <h1>Point of Sale</h1>
                             <p>Find parts, add them to the order, and take payment.</p>
                         </div>
+                        <?php if (is_owner()): ?>
+                            <form method="get" class="d-flex align-items-center gap-2">
+                                <input type="hidden" name="page" value="pos">
+                                <label class="visually-hidden" for="pos-branch-select">Branch</label>
+                                <select class="form-select" id="pos-branch-select" name="branch_id" onchange="this.form.submit()">
+                                    <?php foreach ($posBranches as $posBranch): ?>
+                                        <option value="<?= (int)$posBranch['id'] ?>" <?= (int)$posBranch['id'] === $branch ? 'selected' : '' ?>><?= e($posBranch['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </form>
+                        <?php endif; ?>
                         <label class="pos-search">
                             <i class="bi bi-search" aria-hidden="true"></i>
                             <input id="product-search" type="search" placeholder="Search by part name or SKU / scan barcode" autocomplete="off" autofocus aria-label="Search parts by name, SKU, or barcode">
@@ -181,7 +193,6 @@ switch ($page_view) {
                             </div>
                             <div class="border-top pt-2">
                                 <div class="d-flex justify-content-between"><span>Subtotal</span><strong><?= money($completedSale['subtotal']) ?></strong></div>
-                                <div class="d-flex justify-content-between"><span>Discount</span><strong><?= money($completedSale['discount']) ?></strong></div>
                                 <div class="d-flex justify-content-between fs-5 fw-bold mt-2"><span>Total</span><strong class="text-success"><?= money($completedSale['total']) ?></strong></div>
                                 <div class="d-flex justify-content-between mt-2"><span>Amount paid</span><strong><?= money($completedSale['amount_paid']) ?></strong></div>
                                 <?php if ($completedSale['payment_method'] === 'Cash'): ?>
@@ -292,7 +303,7 @@ switch ($page_view) {
                 </form>
             </div>
             <div class="table-responsive">
-                <table class="table table-striped">
+                <table class="table table-striped" id="sales-history-table">
                     <thead>
                         <tr>
                             <th>Receipt</th>

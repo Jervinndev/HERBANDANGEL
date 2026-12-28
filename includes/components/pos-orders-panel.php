@@ -38,17 +38,6 @@ if (!defined('BASE_PATH')) {
 
                     <div class="pos-summary">
                         <div class="pos-summary-row"><span>Items subtotal</span><strong id="cart-subtotal">₱0.00</strong></div>
-                        <div class="pos-discount-row">
-                            <label for="discount">Discount</label>
-                            <div class="pos-discount-input">
-                                <input id="discount" class="form-control" type="number" name="discount" value="0" min="0" step="0.01" inputmode="decimal" required aria-label="Discount value">
-                                <select id="discount-type" class="form-select" name="discount_type" aria-label="Discount type">
-                                    <option value="amount">₱</option>
-                                    <option value="percent">%</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="pos-summary-row pos-summary-discount"><span>Discount amount</span><strong id="cart-discount">−₱0.00</strong></div>
                         <div class="pos-summary-row pos-summary-total"><span>Total Amount</span><strong id="cart-total">₱0.00</strong></div>
                         <div class="pos-summary-payment">
                             <div class="pos-payment-amount">

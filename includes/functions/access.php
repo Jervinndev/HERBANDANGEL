@@ -38,6 +38,7 @@ function can_use(string $module): bool
         'branches' => ['super_admin'],
         'activity' => ['super_admin', 'admin'],
         'help' => ['super_admin', 'admin', 'cashier', 'mechanic'],
+        'chat' => ['super_admin', 'admin', 'cashier', 'mechanic'],
         'permissions' => ['super_admin', 'admin'],
     ];
     if ($role === 'super_admin') {

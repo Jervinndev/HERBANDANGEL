@@ -11,7 +11,8 @@
     flex: 0 0 85px;
     min-width: 85px;
     min-height: 100%;
-    height: 100%;
+    height: 100vh;
+    max-height: 100vh;
     padding: 10px 8px;
     display: flex;
     flex-direction: column;
@@ -19,6 +20,7 @@
     top: 0;
     z-index: 30;
     overflow-x: visible;
+    overflow-y: auto;
 }
 
 .sidebar-heading {
@@ -99,12 +101,17 @@
     padding-top: 6px;
     overflow-x: visible;
     overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
 }
 
 .side-nav::-webkit-scrollbar {
-    display: none;
+    width: 5px;
+}
+
+.side-nav::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
 }
 
 .sidebar .nav-link {
@@ -411,7 +418,9 @@ body.sidebar-labeled .sidebar .logout-link .nav-label {
     }
 
     body.sidebar-labeled .sidebar-heading {
-        flex-direction: column;
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 2px;
     }
 
     body.sidebar-labeled .side-nav {
@@ -424,14 +433,16 @@ body.sidebar-labeled .sidebar .logout-link .nav-label {
     }
 
     body.sidebar-labeled .brand-lockup {
-        width: 100%;
+        flex: 1 1 auto;
+        width: auto;
         justify-content: flex-start;
-        padding: 0 8px;
+        gap: 8px;
+        padding: 0 4px;
     }
 
     body.sidebar-labeled .sidebar-style-toggle {
-        align-self: flex-end;
-        margin-right: 8px;
+        align-self: center;
+        margin-right: 0;
     }
 
     body:not(.sidebar-labeled) .sidebar.offcanvas-lg {

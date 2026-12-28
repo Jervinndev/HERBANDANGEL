@@ -4,7 +4,7 @@ CREATE DATABASE IF NOT EXISTS ham_motorshop CHARACTER SET utf8mb4 COLLATE utf8mb
 USE ham_motorshop;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS password_resets, activity_logs, credit_payments, credits, transaction_details, transactions, appointments, job_order_parts, job_order_services, job_orders, services, stock_transfer_history, stock_transfer_items, stock_transfers, stock_movements, inventory_batches, branch_inventory, parts, suppliers, motorcycles, customers, users, role_permissions, roles, branches;
+DROP TABLE IF EXISTS chat_read_receipts, chat_messages, password_resets, activity_logs, credit_payments, credits, transaction_details, transactions, appointments, job_order_parts, job_order_services, job_orders, services, stock_transfer_history, stock_transfer_items, stock_transfers, stock_movements, inventory_batches, branch_inventory, parts, suppliers, motorcycles, customers, users, role_permissions, roles, branches;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE branches (
@@ -353,6 +353,21 @@ CREATE TABLE password_resets (
   CONSTRAINT fk_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE chat_messages (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  message VARCHAR(2000) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chat_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_chat_created (created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE chat_read_receipts (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  last_read_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chat_read_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 INSERT INTO branches (id, name, code, address, phone) VALUES
 (1, 'Dalig Main', 'DALIG', 'Dalig, Binangonan, Rizal', '0917-000-1001'),
 (2, 'Binangonan East', 'BINEAST', 'Binangonan, Rizal', '0917-000-1002'),
@@ -368,9 +383,9 @@ INSERT INTO role_permissions (role_id,module_key,can_access)
 SELECT r.id,m.module_key,
   CASE r.role_key
     WHEN 'super_admin' THEN 1
-    WHEN 'admin' THEN m.module_key IN ('dashboard','inventory','transfers','pos','sales','customers','jobs','services','schedule','reports','users','activity','help')
-    WHEN 'cashier' THEN m.module_key IN ('dashboard','inventory','pos','sales','customers','help')
-    WHEN 'mechanic' THEN m.module_key IN ('dashboard','jobs','schedule','help')
+    WHEN 'admin' THEN m.module_key IN ('dashboard','inventory','transfers','pos','sales','customers','jobs','services','schedule','reports','users','activity','chat','help')
+    WHEN 'cashier' THEN m.module_key IN ('dashboard','inventory','pos','sales','customers','chat','help')
+    WHEN 'mechanic' THEN m.module_key IN ('dashboard','jobs','schedule','chat','help')
     ELSE 0
   END
 FROM roles r
@@ -378,7 +393,7 @@ CROSS JOIN (
   SELECT 'dashboard' module_key UNION ALL SELECT 'inventory' UNION ALL SELECT 'transfers' UNION ALL
   SELECT 'pos' UNION ALL SELECT 'sales' UNION ALL SELECT 'customers' UNION ALL SELECT 'jobs' UNION ALL
   SELECT 'services' UNION ALL SELECT 'schedule' UNION ALL SELECT 'reports' UNION ALL SELECT 'users' UNION ALL
-  SELECT 'branches' UNION ALL SELECT 'activity' UNION ALL SELECT 'help' UNION ALL SELECT 'permissions'
+  SELECT 'branches' UNION ALL SELECT 'activity' UNION ALL SELECT 'chat' UNION ALL SELECT 'help' UNION ALL SELECT 'permissions'
 ) m;
 
 -- Demo password for every account: password

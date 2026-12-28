@@ -11,6 +11,7 @@ switch ($action) {
         if (!can_manage()) throw new RuntimeException('Only managers may add customer records.');
         $name = post_string('name', 120);
         $phone = post_string('phone', 40);
+        if (!preg_match('/\A\d{11}\z/', $phone)) throw new InvalidArgumentException('Customer mobile number must be exactly 11 digits.');
         $email = post_string('email', 190, false);
         $address = post_string('address', 255, false);
         $pdo->beginTransaction();
@@ -33,6 +34,7 @@ switch ($action) {
         $customerId = post_int('customer_id', 1);
         $name = post_string('name', 120);
         $phone = post_string('phone', 40);
+        if (!preg_match('/\A\d{11}\z/', $phone)) throw new InvalidArgumentException('Customer mobile number must be exactly 11 digits.');
         $email = post_string('email', 190, false);
         $address = post_string('address', 255, false);
         $customerStmt = $pdo->prepare('SELECT id FROM customers WHERE id=?');

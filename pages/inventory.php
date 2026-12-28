@@ -30,6 +30,7 @@ switch ($page_view) {
         $movementStmt->execute($movementParams);
         $movements = $movementStmt->fetchAll();
         $suppliers = $pdo->query('SELECT id,name FROM suppliers WHERE is_active=1 ORDER BY name')->fetchAll();
+        $inventoryCategories = $pdo->query("SELECT DISTINCT category FROM parts WHERE category IS NOT NULL AND category<>'' ORDER BY category")->fetchAll(PDO::FETCH_COLUMN);
         page_heading(
             'Inventory',
             'Monitor branch stock, record stock movement, and track reorder levels.',
@@ -401,7 +402,17 @@ switch ($page_view) {
                                 <div class="col-6"><label class="form-label">SKU</label><input class="form-control" name="sku" required maxlength="60"></div>
                                 <div class="col-6"><label class="form-label">Barcode</label><input class="form-control" name="barcode" maxlength="80"></div>
                                 <div class="col-12"><label class="form-label">Part name</label><input class="form-control" name="name" required maxlength="160"></div>
-                                <div class="col-6"><label class="form-label">Category</label><input class="form-control" name="category" required maxlength="80"></div>
+                                <div class="col-6">
+                                    <label class="form-label" for="part-category">Category</label>
+                                    <select class="form-select" id="part-category" name="category" required>
+                                        <option value="">Select category</option>
+                                        <?php foreach ($inventoryCategories as $inventoryCategory): ?>
+                                            <?php if (trim((string)$inventoryCategory) !== ''): ?>
+                                                <option value="<?= e($inventoryCategory) ?>"><?= e($inventoryCategory) ?></option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
                                 <div class="col-6"><label class="form-label">Brand</label><input class="form-control" name="brand" maxlength="80"></div>
                                 <div class="col-12"><label class="form-label">Part image</label><input class="form-control" type="file" name="image" accept="image/jpeg,image/png,image/webp"><small class="text-muted">JPG, PNG, or WebP; maximum 3 MB.</small></div>
                                 <div class="col-12"><label class="form-label">Supplier</label><select class="form-select" name="supplier_id">

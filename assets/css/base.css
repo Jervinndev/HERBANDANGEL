@@ -816,9 +816,10 @@ a:focus-visible {
 
 
 .section-title {
-    font-weight: 700;
-    font-size: 14px;
-    margin-bottom: 14px
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 14px;
+    color: var(--muted);
 }
 
 

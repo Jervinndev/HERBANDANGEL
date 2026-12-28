@@ -206,7 +206,7 @@ switch ($page_view) {
                         </div>
                         <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="customers"><input type="hidden" name="action" value="customer_create"><input type="hidden" name="return_page" value="customers">
                             <div class="col-12"><label class="form-label">Customer name</label><input class="form-control" name="name" required maxlength="120"></div>
-                            <div class="col-6"><label class="form-label">Phone</label><input class="form-control" name="phone" required maxlength="40"></div>
+                            <div class="col-6"><label class="form-label">Mobile number</label><input class="form-control" name="phone" required minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric" title="Enter exactly 11 digits"></div>
                             <div class="col-6"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="190"></div>
                             <div class="col-12"><label class="form-label">Address</label><input class="form-control" name="address" maxlength="255"></div>
                             <hr class="my-2">
@@ -251,7 +251,7 @@ switch ($page_view) {
                         </div>
                         <div class="modal-body row g-2"><?= csrf_field() ?><input type="hidden" name="module" value="customers"><input type="hidden" name="action" value="customer_update"><input type="hidden" name="return_page" value="customers"><input type="hidden" name="customer_id" id="editCustomerId">
                             <div class="col-12"><label class="form-label">Customer name</label><input class="form-control" name="name" id="editCustomerName" required maxlength="120"></div>
-                            <div class="col-6"><label class="form-label">Phone</label><input class="form-control" name="phone" id="editCustomerPhone" required maxlength="40"></div>
+                            <div class="col-6"><label class="form-label">Mobile number</label><input class="form-control" name="phone" id="editCustomerPhone" required minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric" title="Enter exactly 11 digits"></div>
                             <div class="col-6"><label class="form-label">Email</label><input class="form-control" type="email" name="email" id="editCustomerEmail" maxlength="190"></div>
                             <div class="col-12"><label class="form-label">Address</label><input class="form-control" name="address" id="editCustomerAddress" maxlength="255"></div>
                         </div>

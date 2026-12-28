@@ -45,5 +45,35 @@ try {
     error_log('HAM schema migration error: ' . $exception->getMessage());
 }
 
+// Create team chat storage for databases created before chat support.
+try {
+    $tableCheck = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='chat_messages'");
+    if ((int)$tableCheck->fetchColumn() === 0) {
+        $pdo->exec("CREATE TABLE chat_messages (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            message VARCHAR(2000) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_chat_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            INDEX idx_chat_created (created_at)
+        ) ENGINE=InnoDB");
+    }
+} catch (PDOException $exception) {
+    error_log('HAM chat schema migration error: ' . $exception->getMessage());
+}
+
+try {
+    $tableCheck = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='chat_read_receipts'");
+    if ((int)$tableCheck->fetchColumn() === 0) {
+        $pdo->exec("CREATE TABLE chat_read_receipts (
+            user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+            last_read_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_chat_read_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB");
+    }
+} catch (PDOException $exception) {
+    error_log('HAM chat read receipt schema migration error: ' . $exception->getMessage());
+}
+
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/auth.php';

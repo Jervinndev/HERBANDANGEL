@@ -1,0 +1,59 @@
+(function () {
+  const initializeChat = () => {
+    const page = document.querySelector('[data-chat-page]');
+    if (!page) return;
+    if (page.dataset.chatInitialized === '1') return;
+    page.dataset.chatInitialized = '1';
+    const container = page.querySelector('[data-chat-messages]');
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+    const currentUserId = page.dataset.currentUserId;
+    const renderMessages = (messages) => {
+      container.replaceChildren();
+      messages.forEach((message) => {
+        const article = document.createElement('article');
+        article.className = `chat-message ${String(message.user_id) === String(currentUserId) ? 'is-own' : ''}`;
+        const nameParts = String(message.name).trim().split(/\s+/).filter(Boolean);
+        const initials = nameParts.length
+          ? `${nameParts[0][0]}${nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : ''}`.toUpperCase()
+          : '?';
+        const avatar = document.createElement('span');
+        avatar.className = 'chat-avatar';
+        avatar.textContent = initials;
+        const content = document.createElement('div');
+        content.className = 'chat-message-content';
+        const author = document.createElement('strong');
+        author.textContent = message.name;
+        const role = document.createElement('small');
+        role.textContent = ` ${message.role_name}`;
+        author.append(role);
+        const body = document.createElement('p');
+        body.textContent = message.message;
+        const time = document.createElement('time');
+        const date = new Date(message.created_at.replace(' ', 'T'));
+        time.textContent = Number.isNaN(date.getTime()) ? message.created_at : date.toLocaleString();
+        content.append(author, body, time);
+        if (message.seen_names) {
+          const seen = document.createElement('span');
+          seen.className = 'chat-seen';
+          seen.textContent = `Seen by ${message.seen_names}`;
+          content.append(seen);
+        }
+        article.append(avatar, content);
+        container.append(article);
+      });
+      container.scrollTop = container.scrollHeight;
+    };
+    const composeForm = page.querySelector('.chat-compose');
+    const actionsUrl = composeForm ? composeForm.action : '';
+    const messagesUrl = actionsUrl ? actionsUrl.replace(/\/actions\.php$/, '/chat-messages.php') : '/chat-messages.php';
+    const refresh = () => fetch(messagesUrl, {credentials:'same-origin'})
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.messages) renderMessages(data.messages); })
+      .catch(() => {});
+    refresh();
+    window.setInterval(refresh, 3000);
+  };
+  window.addEventListener('ham:page-loaded', initializeChat);
+  initializeChat();
+})();

@@ -406,6 +406,21 @@ html[data-theme="dark"] .private-settings-icon {
     .page-heading-tools {
         margin-left: auto;
     }
+
+    .topbar-mobile-tools .notification-menu,
+    .topbar-mobile-tools .profile-menu {
+        position: fixed !important;
+        top: calc(68px + 8px) !important;
+        right: auto !important;
+        bottom: auto !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+    }
+
+    .content {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
 }
 
 
@@ -414,6 +429,7 @@ html[data-theme="dark"] .private-settings-icon {
     .menu-toggle {
         display: none !important
     }
+
 }
 
 

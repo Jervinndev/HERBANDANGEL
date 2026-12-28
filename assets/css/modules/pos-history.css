@@ -10,6 +10,16 @@
     flex-basis: 220px;
 }
 
+#sales-history-table th:last-child,
+#sales-history-table td:last-child {
+    text-align: right;
+}
+
+#sales-history-table td:last-child .btn-outline-danger {
+    min-width: 72px;
+    font-weight: 800;
+}
+
 .sales-date-range {
     display: flex;
     align-items: center;

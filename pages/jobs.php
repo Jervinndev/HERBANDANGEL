@@ -177,7 +177,7 @@ switch ($page_view) {
                                     </template><button class="btn btn-sm btn-outline-primary mt-1" type="button" data-add-job-part>＋ Add part</button>
                                 </div>
                                 <div class="col-12"><label class="form-label">Customer complaint / work requested</label><textarea class="form-control" name="complaint" rows="2" maxlength="2000"></textarea></div>
-                                <div class="col-12"><label class="form-label">Scheduled at (optional)</label><input class="form-control" type="datetime-local" name="scheduled_at"></div>
+                                <div class="col-12"><label class="form-label">Scheduled at (optional)</label><input class="form-control" type="datetime-local" name="scheduled_at" id="job-scheduled-at" min="<?= date('Y-m-d\TH:i') ?>"></div>
                             </div>
                             <div class="modal-footer"><button class="btn btn-primary">Create job</button></div>
                         </form>

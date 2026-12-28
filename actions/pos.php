@@ -25,9 +25,6 @@ switch ($action) {
             $customerId = filter_var($_POST['customer_id'] ?? null, FILTER_VALIDATE_INT);
             $payment = (string)($_POST['payment_method'] ?? 'Cash');
             if (!in_array($payment, ['Cash', 'Credit'], true)) throw new InvalidArgumentException('Invalid payment type.');
-            $discountInput = post_amount('discount');
-            $discountType = (string)($_POST['discount_type'] ?? 'amount');
-            if (!in_array($discountType, ['amount', 'percent'], true)) throw new InvalidArgumentException('Invalid discount type.');
             $paid = post_amount('amount_paid');
             $dueDate = (string)($_POST['due_date'] ?? '');
             if ($payment === 'Credit' && !$customerId) throw new InvalidArgumentException('A customer is required for credit sales.');
@@ -50,14 +47,8 @@ switch ($action) {
                 $subtotal += $total;
                 $saleLines[] = ['part' => $part, 'qty' => $qty, 'price' => (float)$product['selling_price'], 'fallback_cost' => (float)$product['unit_cost'], 'total' => $total];
             }
-            if ($discountType === 'percent') {
-                if ($discountInput > 100) throw new InvalidArgumentException('Percentage discount cannot exceed 100%.');
-                $discount = round($subtotal * $discountInput / 100, 2);
-            } else {
-                $discount = $discountInput;
-            }
-            if ($discount > $subtotal) throw new InvalidArgumentException('Discount cannot exceed the sale subtotal.');
-            $total = round($subtotal - $discount, 2);
+            $discount = 0.00;
+            $total = round($subtotal, 2);
             if ($payment === 'Cash' && $paid < $total) throw new InvalidArgumentException('Cash received must cover the amount due.');
             if ($payment === 'Credit' && $paid > $total) throw new InvalidArgumentException('Credit payment cannot exceed the amount due.');
             $receipt = 'HAM-' . $branch . '-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));

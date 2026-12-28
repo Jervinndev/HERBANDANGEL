@@ -52,6 +52,16 @@
     font-size: 11px;
 }
 
+.profile-menu-branch {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    color: var(--dark-green);
+    font-size: 11px;
+    font-weight: 700;
+}
+
 .profile-menu .dropdown-item {
     display: flex;
     align-items: center;
@@ -112,6 +122,14 @@
 .theme-menu-option.active:focus {
     background: var(--pale-green);
     color: var(--dark-green);
+}
+
+@media (max-width:546px) {
+    .topbar {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+
 }
 
 @media (max-width: 991.98px) {
