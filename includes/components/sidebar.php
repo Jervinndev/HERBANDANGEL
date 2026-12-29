@@ -6,6 +6,12 @@ if (!defined('BASE_PATH')) {
 $roleKey = (string)($user['role_key'] ?? '');
 $roleMenu = $menus[$roleKey] ?? [];
 $visibleMenuGroups = [];
+$groupIcons = [
+    'Workspace' => 'bi-grid',
+    'Operations' => 'bi-box-seam',
+    'Management' => 'bi-sliders',
+    'Service' => 'bi-tools',
+];
 foreach ($roleMenu as $item) {
     if (($item['sidebar'] ?? true) && in_array($item['page'], $page_access[$roleKey] ?? [], true) && can_use($item['module'])) {
         $visibleMenuGroups[$item['group']][] = $item;
@@ -25,12 +31,38 @@ foreach ($roleMenu as $item) {
         </div>
         <nav class="side-nav" aria-label="Main navigation">
             <?php foreach ($visibleMenuGroups as $group => $items): ?>
-                <div class="sidebar-label"><?= e($group) ?></div>
-                <?php foreach ($items as $item): ?>
-                    <a class="nav-link <?= $active_page === $item['page'] ? 'active' : '' ?>" href="<?= e(BASE_URL) ?>/index.php?page=<?= e($item['page']) ?>" aria-label="<?= e($item['label']) ?>" title="<?= e($item['label']) ?>" <?= $active_page === $item['page'] ? ' aria-current="page"' : '' ?>>
-                        <i class="nav-icon bi <?= e($item['icon']) ?>" aria-hidden="true"></i><span class="nav-label"><?= e($item['label']) ?></span>
-                    </a>
-                <?php endforeach; ?>
+                <?php if ($group === 'Workspace'): ?>
+                    <div class="sidebar-label"><?= e($group) ?></div>
+                    <?php foreach ($items as $item): ?>
+                        <a class="nav-link <?= $active_page === $item['page'] ? 'active' : '' ?>" href="<?= e(BASE_URL) ?>/index.php?page=<?= e($item['page']) ?>" aria-label="<?= e($item['label']) ?>" title="<?= e($item['label']) ?>" <?= $active_page === $item['page'] ? ' aria-current="page"' : '' ?>>
+                            <i class="nav-icon bi <?= e($item['icon']) ?>" aria-hidden="true"></i><span class="nav-label"><?= e($item['label']) ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <?php
+                    $groupHasActive = false;
+                    foreach ($items as $item) {
+                        if ($active_page === $item['page']) {
+                            $groupHasActive = true;
+                            break;
+                        }
+                    }
+                    ?>
+                    <details class="sidebar-group" <?= $groupHasActive ? 'open' : '' ?>>
+                        <summary class="sidebar-group-summary" aria-label="<?= e($group) ?>" title="<?= e($group) ?>">
+                            <i class="sidebar-group-icon bi <?= e($groupIcons[$group] ?? 'bi-chevron-down') ?>" aria-hidden="true"></i>
+                            <span class="sidebar-group-label"><?= e($group) ?></span>
+                            <i class="sidebar-group-chevron bi bi-chevron-down" aria-hidden="true"></i>
+                        </summary>
+                        <div class="sidebar-group-items">
+                            <?php foreach ($items as $item): ?>
+                                <a class="nav-link <?= $active_page === $item['page'] ? 'active' : '' ?>" href="<?= e(BASE_URL) ?>/index.php?page=<?= e($item['page']) ?>" aria-label="<?= e($item['label']) ?>" title="<?= e($item['label']) ?>" <?= $active_page === $item['page'] ? ' aria-current="page"' : '' ?>>
+                                    <i class="nav-icon bi <?= e($item['icon']) ?>" aria-hidden="true"></i><span class="nav-label"><?= e($item['label']) ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
+                <?php endif; ?>
             <?php endforeach; ?>
         </nav>
         <div class="sidebar-bottom">

@@ -62,13 +62,51 @@
     }
     const actionsUrl = composeForm ? composeForm.action : '';
     const messagesUrl = actionsUrl ? actionsUrl.replace(/\/actions\.php$/, '/chat-messages.php') : '/chat-messages.php';
-    const refresh = () => fetch(messagesUrl, {credentials:'same-origin'})
+    const refresh = () => fetch(messagesUrl, { credentials: 'same-origin' })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => { if (data?.messages) renderMessages(data.messages); })
       .catch(() => {});
+
+    if (composeForm) {
+      composeForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const message = textarea?.value.trim() || '';
+        if (!message) return;
+        const sendButton = composeForm.querySelector('[type="submit"]');
+        if (sendButton) sendButton.disabled = true;
+        try {
+          const response = await window.appFetch(messagesUrl, {
+            method: 'POST',
+            body: new FormData(composeForm),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          });
+          if (!response.ok) throw new Error(`Chat send failed (${response.status})`);
+          textarea.value = '';
+          textarea.style.height = 'auto';
+          await refresh();
+        } catch (error) {
+          console.error(error);
+          window.showFlash?.('danger', 'Message could not be sent.');
+        } finally {
+          if (sendButton) sendButton.disabled = false;
+          textarea?.focus();
+        }
+      });
+    }
+
+    if (page.dataset.chatRefreshId) {
+      window.clearInterval(Number(page.dataset.chatRefreshId));
+    }
     refresh();
-    window.setInterval(refresh, 3000);
+    page.dataset.chatRefreshId = String(window.setInterval(refresh, 3000));
   };
+  window.addEventListener('ham:before-page-change', () => {
+    document.querySelectorAll('[data-chat-refresh-id]').forEach((page) => {
+      window.clearInterval(Number(page.dataset.chatRefreshId));
+      delete page.dataset.chatRefreshId;
+    });
+  });
   window.addEventListener('ham:page-loaded', initializeChat);
   initializeChat();
 })();

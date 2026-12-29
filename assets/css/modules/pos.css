@@ -935,8 +935,8 @@
 @media (min-width: 992px) {
 
     body.sidebar-labeled .pads[data-pos-sidebar] {
-        width: 215px;
-        flex: 0 0 215px;
+        width: 235px;
+        flex: 0 0 235px;
     }
 
     .pads[data-pos-sidebar] {

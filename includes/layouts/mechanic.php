@@ -16,7 +16,7 @@ if (!defined('BASE_PATH')) {
     <?php render_page_assets($router_error === null ? $page_view : 'error', 'css'); ?>
 </head>
 <body>
-<div class="app-shell">
+<div class="app-shell role-app">
     <?php require BASE_PATH . '/includes/components/sidebar.php'; ?>
     <div class="main-column" data-page-view="<?= e($router_error === null ? $page_view : 'error') ?>">
         <?php require BASE_PATH . '/includes/components/topbar.php'; ?>
