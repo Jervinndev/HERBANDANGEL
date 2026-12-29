@@ -30,7 +30,7 @@ switch ($page_view) {
         $movementStmt->execute($movementParams);
         $movements = $movementStmt->fetchAll();
         $suppliers = $pdo->query('SELECT id,name FROM suppliers WHERE is_active=1 ORDER BY name')->fetchAll();
-        $inventoryCategories = $pdo->query("SELECT DISTINCT category FROM parts WHERE category IS NOT NULL AND category<>'' ORDER BY category")->fetchAll(PDO::FETCH_COLUMN);
+        $inventoryCategories = $pdo->query("SELECT name FROM categories WHERE is_active=1 ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
         page_heading(
             'Inventory',
             'Monitor branch stock, record stock movement, and track reorder levels.',

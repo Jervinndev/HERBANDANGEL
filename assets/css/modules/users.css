@@ -1,5 +1,13 @@
 /* User management styles. */
 
+.user-management-filter-form.table-filter-form {
+    flex-wrap: nowrap;
+}
+
+.user-management-filter-form .table-filter-group {
+    flex-wrap: nowrap;
+}
+
 .admin-person {
     display: flex;
     align-items: center;
@@ -43,4 +51,14 @@
 
 .admin-row-actions form {
     display: inline-flex;
+}
+
+@media (max-width: 575.98px) {
+    .user-management-filter-form.table-filter-form {
+        flex-wrap: wrap;
+    }
+
+    .user-management-filter-form .table-filter-group {
+        flex-wrap: wrap;
+    }
 }

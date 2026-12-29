@@ -1,0 +1,121 @@
+/* Category management styles. */
+
+.category-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.category-summary-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.category-summary-card>div {
+    display: grid;
+    gap: 3px;
+}
+
+.category-summary-card span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.category-summary-card strong {
+    color: var(--ink);
+    font-size: 22px;
+}
+
+.category-summary-icon {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--pale-green);
+    color: var(--dark-green);
+    font-size: 18px;
+}
+
+.category-summary-icon.is-active {
+    background: #DCFCE7;
+    color: #15803D;
+}
+
+.category-summary-icon.is-inactive {
+    background: #F1F5F9;
+    color: #64748B;
+}
+
+.category-filter-form {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.category-filter-form .table-filter-group {
+    flex-wrap: nowrap;
+}
+
+.category-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.category-name i {
+    color: var(--green);
+}
+
+.category-row-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+
+.category-row-actions form {
+    display: inline-flex;
+}
+
+.category-row-actions .btn {
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    .category-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .category-filter-form {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .category-filter-form .table-filter-group {
+        flex-wrap: wrap;
+    }
+
+    .category-row-actions {
+        flex-wrap: wrap;
+    }
+}
+
+html[data-theme="dark"] .category-summary-icon.is-active {
+    background: #193524;
+    color: #86EFAC;
+}
+
+html[data-theme="dark"] .category-summary-icon.is-inactive {
+    background: #26333D;
+    color: #A2B0A6;
+}
+
+html[data-theme="dark"] .category-name i {
+    color: #86EFAC;
+}

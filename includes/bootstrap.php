@@ -45,6 +45,26 @@ try {
     error_log('HAM schema migration error: ' . $exception->getMessage());
 }
 
+// Create category storage and seed categories from existing part records.
+try {
+    $tableCheck = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='categories'");
+    if ((int)$tableCheck->fetchColumn() === 0) {
+        $pdo->exec("CREATE TABLE categories (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(80) NOT NULL UNIQUE,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB");
+        $pdo->exec("INSERT IGNORE INTO categories (name,is_active)
+            SELECT DISTINCT TRIM(category),1 FROM parts
+            WHERE category IS NOT NULL AND TRIM(category)<>''
+            ORDER BY TRIM(category)");
+    }
+} catch (PDOException $exception) {
+    error_log('HAM category schema migration error: ' . $exception->getMessage());
+}
+
 // Create team chat storage for databases created before chat support.
 try {
     $tableCheck = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='chat_messages'");

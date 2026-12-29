@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS ham_motorshop CHARACTER SET utf8mb4 COLLATE utf8mb
 USE ham_motorshop;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS chat_read_receipts, chat_messages, password_resets, activity_logs, credit_payments, credits, transaction_details, transactions, appointments, job_order_parts, job_order_services, job_orders, services, stock_transfer_history, stock_transfer_items, stock_transfers, stock_movements, inventory_batches, branch_inventory, parts, suppliers, motorcycles, customers, users, role_permissions, roles, branches;
+DROP TABLE IF EXISTS chat_read_receipts, chat_messages, password_resets, activity_logs, credit_payments, credits, transaction_details, transactions, appointments, job_order_parts, job_order_services, job_orders, services, stock_transfer_history, stock_transfer_items, stock_transfers, stock_movements, inventory_batches, branch_inventory, parts, categories, suppliers, motorcycles, customers, users, role_permissions, roles, branches;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE branches (
@@ -81,6 +81,14 @@ CREATE TABLE suppliers (
   address VARCHAR(255) NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE categories (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 CREATE TABLE parts (

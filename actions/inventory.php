@@ -1,6 +1,6 @@
 <?php
 // Inventory mutations; manager permissions and branch scope are checked here and by the router.
-$modulePermissions = ['part_create' => 'inventory', 'part_update' => 'inventory', 'part_toggle' => 'inventory', 'part_delete' => 'inventory', 'stock_move' => 'inventory'];
+$modulePermissions = ['part_create' => 'inventory', 'part_update' => 'inventory', 'part_toggle' => 'inventory', 'part_delete' => 'inventory', 'stock_move' => 'inventory', 'category_create' => 'inventory', 'category_update' => 'inventory', 'category_toggle' => 'inventory', 'category_delete' => 'inventory'];
 if (!isset($modulePermissions[$action])) {
     http_response_code(400);
     exit('Unknown action.');
@@ -49,6 +49,60 @@ function inventory_upload_part_image(): ?string
 }
 
 switch ($action) {
+        case 'category_create':
+            if (!can_manage()) throw new RuntimeException('Only managers may create categories.');
+            $name = post_string('name', 80);
+            $check = $pdo->prepare('SELECT id FROM categories WHERE name=? LIMIT 1');
+            $check->execute([$name]);
+            if ($check->fetchColumn()) throw new InvalidArgumentException('That category already exists.');
+            $pdo->prepare('INSERT INTO categories (name) VALUES (?)')->execute([$name]);
+            log_activity($pdo, 'category_created', 'category', (string)$pdo->lastInsertId(), $name);
+            flash('success', 'Category created.');
+            break;
+        case 'category_update':
+            if (!can_manage()) throw new RuntimeException('Only managers may update categories.');
+            $categoryId = post_int('category_id', 1);
+            $name = post_string('name', 80);
+            $check = $pdo->prepare('SELECT id,name FROM categories WHERE id=? LIMIT 1');
+            $check->execute([$categoryId]);
+            $existing = $check->fetch();
+            if (!$existing) throw new InvalidArgumentException('The category could not be found.');
+            $duplicate = $pdo->prepare('SELECT id FROM categories WHERE id<>? AND name=? LIMIT 1');
+            $duplicate->execute([$categoryId, $name]);
+            if ($duplicate->fetchColumn()) throw new InvalidArgumentException('That category already exists.');
+            $pdo->beginTransaction();
+            $pdo->prepare('UPDATE categories SET name=? WHERE id=?')->execute([$name, $categoryId]);
+            $pdo->prepare('UPDATE parts SET category=? WHERE category=?')->execute([$name, $existing['name']]);
+            $pdo->commit();
+            log_activity($pdo, 'category_updated', 'category', (string)$categoryId, $name);
+            flash('success', 'Category updated.');
+            break;
+        case 'category_toggle':
+            if (!can_manage()) throw new RuntimeException('Only managers may change category status.');
+            $categoryId = post_int('category_id', 1);
+            $check = $pdo->prepare('SELECT name,is_active FROM categories WHERE id=? LIMIT 1');
+            $check->execute([$categoryId]);
+            $category = $check->fetch();
+            if (!$category) throw new InvalidArgumentException('The category could not be found.');
+            $newStatus = (int)$category['is_active'] === 1 ? 0 : 1;
+            $pdo->prepare('UPDATE categories SET is_active=? WHERE id=?')->execute([$newStatus, $categoryId]);
+            log_activity($pdo, 'category_status_changed', 'category', (string)$categoryId, $category['name']);
+            flash('success', $newStatus === 1 ? 'Category activated.' : 'Category deactivated.');
+            break;
+        case 'category_delete':
+            if (!can_manage()) throw new RuntimeException('Only managers may delete categories.');
+            $categoryId = post_int('category_id', 1);
+            $check = $pdo->prepare('SELECT name FROM categories WHERE id=? LIMIT 1');
+            $check->execute([$categoryId]);
+            $category = $check->fetch();
+            if (!$category) throw new InvalidArgumentException('The category could not be found.');
+            $used = $pdo->prepare('SELECT 1 FROM parts WHERE category=? LIMIT 1');
+            $used->execute([$category['name']]);
+            if ($used->fetchColumn()) throw new InvalidArgumentException('Categories used by parts cannot be deleted.');
+            $pdo->prepare('DELETE FROM categories WHERE id=?')->execute([$categoryId]);
+            log_activity($pdo, 'category_deleted', 'category', (string)$categoryId, $category['name']);
+            flash('success', 'Category deleted.');
+            break;
         case 'part_create':
             if (!can_manage()) throw new RuntimeException('Only managers may add inventory parts.');
             $sku = strtoupper(post_string('sku', 60));

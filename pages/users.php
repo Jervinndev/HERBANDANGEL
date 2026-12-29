@@ -25,7 +25,7 @@ switch ($page_view) {
     ?><section class="card">
             <div class="card-header table-filter-header">
                 <span class="icon-heading"><i class="bi bi-people" aria-hidden="true"></i>Staff users</span>
-                <form class="management-filter-bar table-filter-form" data-table-filter-form data-table-filter-target="#users-table">
+                <form class="management-filter-bar table-filter-form user-management-filter-form" data-table-filter-form data-table-filter-target="#users-table">
                     <div class="table-filter-group" role="group" aria-label="Filter users by status">
                         <?php foreach (['' => 'All', 'active' => 'Active', 'inactive' => 'Inactive'] as $statusValue => $statusLabel): ?>
                             <label class="table-filter-chip">
